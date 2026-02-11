@@ -1,0 +1,39 @@
+/vendor/
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Laravel 5 & Lumen specific
+public/storage
+public/hot
+
+# Rocketeer PHP task runner and deployment package.
+.rocketeer/
+
+# IDE
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.phpunit.result.cache
+phpunit.xml
+.phpunit.cache/
+
+# Composer
+composer.lock
+
+# Build
+/build/
+/dist/
+
+# Environment
+.env
+.env.backup
+.env.production

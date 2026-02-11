@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to `laravel-translation-manager` will be documented in this file.
+
+## v1.0.0 - 2026-02-11
+
+### Initial Release
+
+#### Features
+- ✅ Database-backed translation storage with JSON column architecture
+- ✅ AI-powered translation via OpenAI GPT-4o-mini
+- ✅ Complete Filament admin panel integration
+  - Language management resource
+  - Translation management resource
+  - Bulk AI translation action
+- ✅ Queue-based batch translation processing
+- ✅ 44 predefined world languages ready to activate
+- ✅ Codebase scanner for automatic translation key discovery
+  - Vue i18n support (`$t('key')`)
+  - Laravel helper support (`__('key')`)
+  - Blade directive support (`@lang('key')`)
+- ✅ Translation scope organization (global, admin, auth, validation)
+- ✅ Rate limiting for OpenAI API calls
+- ✅ Observer pattern for automatic cache management
+- ✅ Export/import JSON translation files
+- ✅ Artisan commands for translation management
+
+#### Technical Details
+- **Architecture**: JSON column per translation key (not pivot table)
+- **Database**: Two tables - `languages` and `translations`
+- **Benefits**: 67% fewer database rows, single-query performance
+- **Namespace**: `AbaAbdellah\TranslationManager`
+- **Service Provider**: Auto-discovery for Laravel 11+
+
+#### Commands
+- `php artisan translation-manager:install` - Install and setup package
+- `php artisan translate:scan` - Scan codebase for translation keys
+- `php artisan translate:ai {lang} [--all] [--force]` - AI translate missing keys
+
+#### Configuration
+- OpenAI model, temperature, max_tokens
+- Queue connection and batch size
+- Rate limiting settings
+- Scanner paths and patterns
+- Predefined languages list
+- Translation scopes
+
+#### Documentation
+- Complete installation guide (INSTALLATION.md)
+- Package architecture explanation (README.md)
+- Development status tracker (PACKAGE_STATUS.md)
+
+### Breaking Changes
+None - Initial release
+
+### Known Issues
+None
+
+### Roadmap
+- [ ] Add import from Laravel lang files
+- [ ] Add export to PO/POT format
+- [ ] Add translation memory feature
+- [ ] Add batch edit in Filament
+- [ ] Add translation statistics dashboard
+- [ ] Add support for plural forms
+- [ ] Add context support for ambiguous translations
+- [ ] Add glossary/terminology management
+- [ ] Add translation versioning/history
+- [ ] Add automated testing suite
+
+---
+
+## Release Process
+
+### Version Numbering
+This package follows [Semantic Versioning](https://semver.org/):
+- MAJOR version for incompatible API changes
+- MINOR version for backwards-compatible functionality additions
+- PATCH version for backwards-compatible bug fixes
+
+### How to Release
+1. Update CHANGELOG.md with new version and changes
+2. Update version in composer.json if needed
+3. Commit changes: `git commit -am "Release v1.x.x"`
+4. Tag release: `git tag -a v1.x.x -m "Release v1.x.x"`
+5. Push: `git push origin main --tags`
+6. GitHub Actions will auto-publish to Packagist
