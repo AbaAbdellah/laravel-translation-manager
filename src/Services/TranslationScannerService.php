@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Services;
+namespace AbaAbdellah\TranslationManager\Services;
 
-use App\Models\Language;
-use App\Models\Translation;
-use App\Services\TranslationAiService;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
+use AbaAbdellah\TranslationManager\Services\TranslationAiService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\Finder;

@@ -7,7 +7,16 @@ return [
     |--------------------------------------------------------------------------
     |
     | Configure the OpenAI API settings for automatic translations.
-    | Make sure to set OPENAI_API_KEY in your .env file.
+    | Supports ALL OpenAI models including paid premium versions.
+    |
+    | Recommended models:
+    | - gpt-4o-mini: Fast, affordable, great quality (default)
+    | - gpt-4o: Best quality/speed balance
+    | - gpt-4-turbo: Premium quality, cost-effective
+    | - gpt-4: Highest quality (most expensive)
+    | - gpt-3.5-turbo: Fastest, cheapest (lower quality)
+    |
+    | Set OPENAI_API_KEY and optionally OPENAI_MODEL in your .env file.
     |
     */
     'openai' => [
@@ -15,7 +24,7 @@ return [
         'organization' => env('OPENAI_ORGANIZATION'),
         'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
         'max_tokens' => env('OPENAI_MAX_TOKENS', 150),
-        'temperature' => env('OPENAI_TEMPERATURE', 0.3),
+        'temperature' => env('OPENAI_TEMPERATURE', 0.3), // 0.0-2.0: lower = consistent, higher = creative
     ],
 
     /*

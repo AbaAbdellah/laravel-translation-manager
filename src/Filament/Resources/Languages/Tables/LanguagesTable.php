@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\Languages\Tables;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages\Tables;
 
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;

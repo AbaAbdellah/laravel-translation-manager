@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Filament\Resources\Languages;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages;
 
-use App\Filament\Resources\Languages\Pages\CreateLanguage;
-use App\Filament\Resources\Languages\Pages\EditLanguage;
-use App\Filament\Resources\Languages\Pages\ListLanguages;
-use App\Filament\Resources\Languages\Schemas\LanguageForm;
-use App\Filament\Resources\Languages\Tables\LanguagesTable;
-use App\Models\Language;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\CreateLanguage;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\EditLanguage;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\ListLanguages;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Schemas\LanguageForm;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Tables\LanguagesTable;
+use AbaAbdellah\TranslationManager\Models\Language;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

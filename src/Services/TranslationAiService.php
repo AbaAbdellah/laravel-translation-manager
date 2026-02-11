@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace AbaAbdellah\TranslationManager\Services;
 
 use OpenAI\Laravel\Facades\OpenAI;
 use Illuminate\Support\Facades\Cache;

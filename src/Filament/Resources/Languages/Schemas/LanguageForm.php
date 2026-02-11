@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\Languages\Schemas;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages\Schemas;
 
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;

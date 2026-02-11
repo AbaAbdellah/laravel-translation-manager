@@ -1,9 +1,9 @@
 <?php
 
-namespace Database\Seeders;
+namespace AbaAbdellah\TranslationManager\Database\Seeders;
 
-use App\Models\Language;
-use App\Models\Translation;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 

@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Jobs;
+namespace AbaAbdellah\TranslationManager\Jobs;
 
-use App\Models\Language;
-use App\Models\Translation;
-use App\Services\TranslationAiService;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
+use AbaAbdellah\TranslationManager\Services\TranslationAiService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Filament\Resources\Translations;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Translations;
 
-use App\Filament\Resources\Translations\Pages\ManageTranslations;
-use App\Jobs\BatchTranslateMissingKeys;
-use App\Models\Language;
-use App\Models\Translation;
-use App\Services\TranslationAiService;
-use App\Services\TranslationFileService;
-use App\Services\TranslationScannerService;
+use AbaAbdellah\TranslationManager\Filament\Resources\Translations\Pages\ManageTranslations;
+use AbaAbdellah\TranslationManager\Jobs\BatchTranslateMissingKeys;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
+use AbaAbdellah\TranslationManager\Services\TranslationAiService;
+use AbaAbdellah\TranslationManager\Services\TranslationFileService;
+use AbaAbdellah\TranslationManager\Services\TranslationScannerService;
 use BackedEnum;
 use UnitEnum;
 use Filament\Actions\Action;
@@ -366,14 +366,15 @@ class TranslationResource extends Resource
     public static function getWidgets(): array
     {
         return [
-            \App\Filament\Widgets\TranslationProgressWidget::class,
+            // Add translation progress widget if needed
+            // \AbaAbdellah\TranslationManager\Filament\Widgets\TranslationProgressWidget::class,
         ];
     }
 
     public static function getHeaderWidgets(): array
     {
         return [
-            \App\Filament\Widgets\TranslationProgressWidget::class,
+            // Add header widgets if needed
         ];
     }
 
@@ -381,6 +382,45 @@ class TranslationResource extends Resource
     {
         return [
             'index' => ManageTranslations::route('/'),
+        ];
+    }
+
+    /**
+     * Get header scan action for easy codebase scanning
+     * Simple users can click "Scan Codebase" button instead of running artisan commands
+     */
+    public static function getHeaderScanAction(): array
+    {
+        return [
+            Action::make('scan_codebase')
+                ->label('Scan Codebase')
+                ->icon('heroicon-o-magnifying-glass')
+                ->color('primary')
+                ->requiresConfirmation()
+                ->modalHeading('Scan for Translation Keys')
+                ->modalDescription('Automatically find all translation keys in your Vue, Blade, and PHP files.')
+                ->form([
+                    \Filament\Forms\Components\Toggle::make('auto_translate')
+                        ->label('Auto-Translate New Keys (AI)')
+                        ->helperText('Automatically translate newly discovered keys using OpenAI.')
+                        ->default(false),
+                ])
+                ->action(function (array $data) {
+                    $service = app(TranslationScannerService::class);
+                    $count = $service->scanAndSync(
+                        clean: false,
+                        autoTranslate: $data['auto_translate'] ?? false,
+                        mergeLangFiles: true
+                    );
+
+                    Cache::forget('translation_stats');
+
+                    Notification::make()
+                        ->title($count > 0 ? "Found {$count} new translation keys!" : 'No new keys found.')
+                        ->body($count > 0 ? 'Go to Translations to view and translate them.' : 'Your codebase is in sync.')
+                        ->success()
+                        ->send();
+                }),
         ];
     }
 }

@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Observers;
+namespace AbaAbdellah\TranslationManager\Observers;
 
-use App\Models\Language;
-use App\Models\Translation;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
 use Illuminate\Support\Facades\Cache;
 
 class TranslationObserver

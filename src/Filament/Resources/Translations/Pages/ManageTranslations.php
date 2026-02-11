@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\Translations\Pages;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Translations\Pages;
 
-use App\Filament\Resources\Translations\TranslationResource;
-use Filament\Actions\CreateAction;
+use AbaAbdellah\TranslationManager\Filament\Resources\Translations\TranslationResource;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ManageRecords;
 
 class ManageTranslations extends ManageRecords
@@ -13,7 +13,8 @@ class ManageTranslations extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            // CreateAction::make(), // Removed as we use the Sync with Codebase feature
+            // Get the scan action from the resource
+            ...TranslationResource::getHeaderScanAction(),
         ];
     }
 }

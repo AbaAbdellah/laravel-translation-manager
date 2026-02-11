@@ -1,8 +1,8 @@
 <?php
 
-namespace Database\Seeders;
+namespace AbaAbdellah\TranslationManager\Database\Seeders;
 
-use App\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Language;
 use Illuminate\Database\Seeder;
 
 class PredefinedLanguagesSeeder extends Seeder

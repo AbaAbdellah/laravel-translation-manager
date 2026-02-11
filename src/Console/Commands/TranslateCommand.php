@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Console\Commands;
+namespace AbaAbdellah\TranslationManager\Console\Commands;
 
-use App\Jobs\BatchTranslateMissingKeys;
-use App\Models\Language;
-use App\Models\Translation;
-use App\Services\TranslationFileService;
-use App\Services\TranslationScannerService;
+use AbaAbdellah\TranslationManager\Jobs\BatchTranslateMissingKeys;
+use AbaAbdellah\TranslationManager\Models\Language;
+use AbaAbdellah\TranslationManager\Models\Translation;
+use AbaAbdellah\TranslationManager\Services\TranslationFileService;
+use AbaAbdellah\TranslationManager\Services\TranslationScannerService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;

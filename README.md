@@ -4,12 +4,213 @@
 [![Total Downloads](https://img.shields.io/packagist/dt/abaabdellah/laravel-translation-manager.svg?style=flat-square)](https://packagist.org/packages/abaabdellah/laravel-translation-manager)
 [![License](https://img.shields.io/packagist/l/abaabdellah/laravel-translation-manager.svg?style=flat-square)](https://packagist.org/packages/abaabdellah/laravel-translation-manager)
 
-A comprehensive AI-powered translation management system for Laravel applications with Filament admin panel integration.
+AI-powered translation management system for Laravel applications with a beautiful Filament admin panel. Manage translations visually without touching code or artisan commands.
+
+---
+
+## ✨ Key Features
+
+- 🎨 **Beautiful Admin UI** - Manage everything from Filament panel (no artisan commands needed)
+- 🤖 **AI Translation** - Automatic translation using OpenAI (supports all models: GPT-4, GPT-4o, GPT-3.5, etc.)
+- 🔍 **Auto-Scan** - Click "Scan Codebase" button to find translation keys automatically
+- 🌍 **44 Languages** - Predefined world languages ready to toggle on/off
+- 📦 **JSON Column Storage** - Optimized database structure (67% fewer rows than pivot tables)
+- ⚡ **Queue Support** - Background batch translation prevents timeouts
+- 🎯 **Scope Organization** - Separate translations by context (global, admin, auth, etc.)
+- 🔄 **Import/Export** - Sync with JSON files
+
+---
+
+## 📋 Requirements
+
+- PHP 8.2+
+- Laravel 11.x or 12.x
+- Filament 4.x
+- OpenAI API Key (for AI translations)
+
+---
+
+## 🚀 Quick Installation
+
+```bash
+# Install package
+composer require abaabdellah/laravel-translation-manager
+
+# Run installation
+php artisan translation-manager:install
+
+# Add to .env
+OPENAI_API_KEY=your-api-key-here
+```
+
+**📖 [Read Full Installation Guide →](INSTALLATION.md)**
+
+---
+
+## 💡 Usage
+
+### For Non-Technical Users
+
+1. **Go to Admin Panel** (`/admin`)
+2. **Languages** → Toggle languages ON/OFF
+3. **Translations** → Click **"Scan Codebase"** button to find translation keys
+4. **Select translations** → Click **"AI Translate Missing"** bulk action
+5. **Done!** Translations processed in background
+
+No artisan commands needed! Everything works from the admin UI.
+
+### For Developers
+
+```bash
+# Scan for translation keys
+php artisan translate:scan
+
+# AI translate for specific language
+php artisan translate:ai ar
+
+# AI translate all active languages
+php artisan translate:ai --all
+```
+
+**📖 [Read Full Usage Guide →](INSTALLATION.md#-basic-usage)**
+
+---
+
+## 🏗️ Architecture Highlights
+
+### Why JSON Column Instead of Pivot Table?
+
+**Traditional Pivot Table Approach:**
+```
+410 keys × 3 languages = 1,230 database rows
+Requires complex joins for every query
+```
+
+**Our JSON Column Approach:**
+```
+410 keys = 410 rows (regardless of language count)  
+Single query, no joins needed
+```
+
+**Benefits:**
+- ⚡ **67% fewer database rows**
+- 🚀 **Single query** instead of joins
+- 📦 **Perfect for frontend** (JSON ready for Inertia/Vue)
+- 💾 **Easier caching** and serialization
+
+Inspired by [Spatie's translation-loader](https://github.com/spatie/laravel-translation-loader).
+
+### Database Schema
+
+```php
+// Languages Table
+id, code, name, flag, is_active, timestamps
+
+// Translations Table  
+id, key, value (JSON), scope, timestamps
+value = {"en": "Welcome", "fr": "Bienvenue", "ar": "مرحبا"}
+```
+
+---
+
+## 🎨 Filament UI Features
+
+### Simple User Interface
+
+- **Scan Codebase** button - One click to find all translation keys
+- **AI Translate** bulk action - Select multiple translations and auto-translate
+- **Toggle Languages** - Activate/deactivate languages without code
+- **Filter by Scope** - Organize translations (global, admin, auth, etc.)
+- **Export/Import** - Publish to JSON files or import from files
+
+### No Artisan Commands Required
+
+Everything can be done from the admin panel. Perfect for:
+- Content managers
+- Translators
+- Non-technical team members
+
+---
+
+## 🌐 Supported Models
+
+All OpenAI models supported:
+
+| Model | Cost | Quality | Speed | Recommended For |
+|-------|------|---------|-------|-----------------|
+| gpt-4o-mini | $ | ⭐⭐⭐⭐ | ⚡⚡⚡⚡ | Most projects (default) |
+| gpt-4o | $$ | ⭐⭐⭐⭐⭐ | ⚡⚡⚡⚡ | Best balance |
+| gpt-4-turbo | $$$ | ⭐⭐⭐⭐⭐ | ⚡⚡⚡ | High quality |
+| gpt-4 | $$$$ | ⭐⭐⭐⭐⭐ | ⚡⚡ | Premium only |
+| gpt-3.5-turbo | $ | ⭐⭐⭐ | ⚡⚡⚡⚡⚡ | Budget projects |
+
+Set in `.env`: `OPENAI_MODEL=gpt-4o-mini`
+
+---
+
+## 📦 Package vs Simple JSON Files
+
+| Feature | This Package | JSON Files |
+|---------|--------------|------------|
+| Admin UI | ✅ Filament Panel | ❌ None |
+| AI Translation | ✅ Built-in | ❌ Manual |
+| Scanner | ✅ One-click button | ❌ Manual |
+| Storage | ✅ Database | ❌ Files |
+| Team Work | ✅ Easy | ❌ Git conflicts |
+| Language Toggle | ✅ One-click | ❌ Config edit |
+
+**Use this package when:**
+- Managing 5+ languages
+- Need AI translation  
+- Want admin panel for non-developers
+- Team collaboration required
+
+**Use simple JSON files when:**
+- 2-3 languages only
+- Small projects (<100 keys)
+- Solo developer
+
+---
+
+## 📚 Documentation
+
+- **[Installation Guide](INSTALLATION.md)** - Complete setup instructions
+- **[Configuration](INSTALLATION.md#-configuration)** - Customize settings
+- **[Usage Examples](INSTALLATION.md#-basic-usage)** - How to use the package
+- **[Troubleshooting](INSTALLATION.md#-troubleshooting)** - Common issues
+- **[Changelog](CHANGELOG.md)** - Version history
+
+---
+
+## 🤝 Contributing
+
+Contributions welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Submit a pull request
+
+---
+
+## 📄 License
+
+MIT License. See [LICENSE](LICENSE) file for details.
+
+---
+
+## ⭐ Credits
+
+- **Author**: [Aba Abdellah](https://github.com/abaabdellah)
+- **Powered by**: [Laravel](https://laravel.com) • [Filament](https://filamentphp.com) • [OpenAI](https://openai.com)
+- **Inspired by**: [Spatie Translation Loader](https://github.com/spatie/laravel-translation-loader)
+
+---
+
+**⭐ If this package helps you, please star the repository!**
 
 ## ✨ Features
 
 - ✅ **Database-backed translations** with JSON column storage for optimal performance
-- ✅ **AI translation** via OpenAI GPT-4 with automatic batch processing
+- ✅ **AI translation** via OpenAI (supports all models: GPT-4o, GPT-4 Turbo, GPT-4, GPT-3.5, etc.)
 - ✅ **Filament admin panel** for easy translation management
 - ✅ **Queue-based batch translation** to prevent timeouts
 - ✅ **44 predefined world languages** ready to activate
@@ -49,7 +250,7 @@ This will publish configuration, migrations, and run database setup.
 Add to your `.env`:
 ```env
 OPENAI_API_KEY=your-api-key-here
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_MODEL=gpt-4o-mini  # or gpt-4, gpt-4-turbo, gpt-4o, gpt-3.5-turbo, etc.
 ```
 
 ### 2. Seed Languages
@@ -76,14 +277,14 @@ Finds all translation keys in your code: `$t('key')`, `__('key')`, `@lang('key')
 
 **Option A: Artisan Command**
 ```bash
-# Translate missing keys for French
-php artisan translate:ai fr
+# Translate missing keys for Arabic
+php artisan translate:ai ar
 
 # Translate for all active languages
 php artisan translate:ai --all
 
 # Force re-translate (overwrite existing)
-php artisan translate:ai fr --force
+php artisan translate:ai ar --force
 ```
 
 **Option B: Filament Bulk Action**
@@ -193,13 +394,13 @@ public function share(Request $request): array
 php artisan translate:scan
 
 # AI translate for a specific language
-php artisan translate:ai fr
+php artisan translate:ai ar
 
 # AI translate for all active languages
 php artisan translate:ai --all
 
 # Force re-translate (overwrite existing translations)
-php artisan translate:ai fr --force
+php artisan translate:ai ar --force
 ```
 
 ## 📦 Package Structure
@@ -251,10 +452,17 @@ Edit `config/translation-manager.php`:
 ```php
 return [
     'openai' => [
-        'model' => 'gpt-4o-mini',
+        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),  // Any OpenAI model
         'max_tokens' => 150,
-        'temperature' => 0.3,
+        'temperature' => 0.3,  // Lower = more consistent, Higher = more creative
     ],
+    
+    // Recommended models:
+    // 'gpt-4o-mini'      - Fast, cheap, good quality (default)
+    // 'gpt-4o'           - Best quality, faster than GPT-4
+    // 'gpt-4-turbo'      - High quality, cost-effective
+    // 'gpt-4'            - Premium quality (most expensive)
+    // 'gpt-3.5-turbo'    - Fastest, cheapest (lower quality)
     
     'queue' => [
         'connection' => 'database',
@@ -342,136 +550,3 @@ The MIT License (MIT). See [License File](LICENSE) for details.
 
 **⭐ If you find this package helpful, please star the repository!**
 
-## Features
-
-- ✅ Database-backed translation storage (JSON column per key)
-- ✅ AI translation via OpenAI GPT
-- ✅ Filament admin panel for managing translations
-- ✅ Queue-based batch translation
-- ✅ Support for 44 world languages
-- ✅ Scanner to find translation keys in codebase
-- ✅ Export/import to/from JSON files
-- ✅ Scope separation (user vs system translations)
-
-## Architecture
-
-### Database Schema
-
-**translations table:**
-```
-- id
-- key (unique)
-- key_group
-- scope ('user' or 'system')
-- text (JSON: {"en": "...", "fr": "...", "ar": "..."})
-- timestamps
-```
-
-**languages table:**
-```
-- id
-- code (unique)
-- name
-- flag
-- is_active
-- is_default
-- timestamps
-```
-
-### Key Components
-
-**Services:**
-- `TranslationScannerService.php` - Scans codebase for __(), trans() calls
-- `TranslationAiService.php` - OpenAI integration with rate limiting
-- `TranslationFileService.php` - Exports translations to lang/*.json files
-
-**Jobs:**
-- `BatchTranslateMissingKeys.php` - Queue job for AI batch translation
-
-**Commands:**
-- `TranslateCommand.php` - Artisan command for translation management
-
-**Filament Resources:**
-- `TranslationResource` - Admin UI for managing translations
-- `LanguageResource` - Admin UI for language activation
-
-**Models:**
-- `Translation.php` - Translation model with JSON cast
-- `Language.php` - Language model
-
-**Observers:**
-- `TranslationObserver.php` - Clears cache on translation changes
-- `LanguageObserver.php` - Auto-triggers translation on language activation
-
-## Usage (If Re-implementing)
-
-### 1. Migrations
-
-Run the migrations in `database/migrations/`:
-- Creates `languages` table
-- Creates `translations` table with JSON column
-
-### 2. Configuration
-
-Add to `.env`:
-```env
-OPENAI_API_KEY=your-key
-OPENAI_ORGANIZATION=your-org
-```
-
-### 3. Register Observers
-
-In `AppServiceProvider`:
-```php
-Translation::observe(TranslationObserver::class);
-Language::observe(LanguageObserver::class);
-```
-
-### 4. Commands
-
-```bash
-# Scan codebase for translation keys
-php artisan translations:scan
-
-# Check translation status
-php artisan translations:manage status
-
-# Export to JSON files
-php artisan translations:publish
-```
-
-### 5. Queue Worker
-
-```bash
-php artisan queue:work
-```
-
-### 6. Activate Languages
-
-Go to Filament admin → Languages → Toggle language ON → Auto-translates!
-
-## Migration to Package
-
-To convert this to a proper Laravel package:
-
-1. Move to `packages/translation-manager/`
-2. Create `composer.json` with package definition
-3. Add service provider: `TranslationManagerServiceProvider.php`
-4. Publish migrations, config, views
-5. Register Filament plugin
-
-## Why Archived?
-
-This approach was too complex for the current project needs. The project reverted to:
-- Simple 3-language support (EN, FR, AR)
-- Static language files (`lang/*.json`)
-- No database translations
-- No AI translation
-
-## Date Archived
-
-February 11, 2026
-
-## Original Implementation
-
-Check git history for full implementation details and evolution of this module.

@@ -34,8 +34,12 @@ Add your OpenAI API key to `.env`:
 
 ```env
 OPENAI_API_KEY=your-api-key-here
-OPENAI_MODEL=gpt-4o-mini # Default model
+OPENAI_MODEL=gpt-4o-mini
 ```
+
+**Supported Models:** All OpenAI models (gpt-4o-mini, gpt-4o, gpt-4-turbo, gpt-4, gpt-3.5-turbo)  
+**Default:** `gpt-4o-mini` (best balance of cost and quality)  
+**See README.md** for model comparison and pricing details.
 
 4. **Configure Queue** (Recommended)
 
@@ -104,40 +108,59 @@ Navigate to your Filament panel (e.g., `/admin`) and you'll see two new resource
 2. Toggle **Is Active** for languages you want to enable
 3. The system will automatically create translation records for all existing keys
 
-### 3. Scan Your Codebase
+### 3. Scan for Translation Keys
 
-Use the artisan command to find translation keys in your code:
+**For Simple Users (Recommended):**
+
+1. Go to **Translations** resource in Filament admin panel
+2. Click **"Scan Codebase"** button in the top right
+3. Optionally enable "Auto-Translate New Keys (AI)"
+4. Click **"Scan"**
+5. Done! New translation keys are added to the database
+
+**For Developers (Command Line):**
 
 ```bash
 php artisan translate:scan
 ```
 
-This will scan your Vue files, Blade templates, and PHP files for:
+**What it scans:**
 - `$t('key')` - Vue i18n syntax
 - `__('key')` - Laravel translation helper
 - `@lang('key')` - Blade directive
 
+**Custom paths:** Edit `config/translation-manager.php` scanner section.
+
 ### 4. AI Translation
 
-#### Option A: Bulk Action (Recommended)
+**For Simple Users (Recommended):**
 
 1. Go to **Translations** resource
-2. Select translations with missing values
-3. Click **AI Translate Missing** bulk action
-4. Translations will be queued and processed in background
+2. **Select** translations with missing values (or use filters)
+3. Click **"AI Translate Missing"** bulk action
+4. Select languages to translate
+5. Translations are queued and processed in background
+6. Monitor progress in real-time
 
-#### Option B: Artisan Command
+**For Developers (Command Line):**
 
 ```bash
-# Translate missing keys for a specific language
-php artisan translate:ai fr
+# Translate specific language
+php artisan translate:ai ar
 
-# Translate missing keys for all languages
+# Translate all active languages
 php artisan translate:ai --all
 
-# Force re-translate all keys (overwrite existing)
-php artisan translate:ai fr --force
+# Force re-translate (overwrite existing)
+php artisan translate:ai ar --force
 ```
+
+**Queue Worker Required:**
+```bash
+php artisan queue:work
+```
+
+**Rate Limiting:** Enabled by default to avoid OpenAI API limits (1000ms between requests).
 
 ### 5. Manual Translation
 
@@ -148,11 +171,29 @@ php artisan translate:ai fr --force
 
 ---
 
-## 🔧 Advanced Configuration
+## 🔧 Configuration
 
-### Custom Scanner Paths
+Publish the config file to customize settings:
+
+```bash
+php artisan vendor:publish --tag="translation-manager-config"
+```
 
 Edit `config/translation-manager.php`:
+
+### OpenAI Settings
+
+```php
+'openai' => [
+    'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+    'max_tokens' => 150,
+    'temperature' => 0.3,  // 0.0-2.0: lower = consistent, higher = creative
+],
+```
+
+### Scanner Paths
+
+Add custom paths to scan for translation keys:
 
 ```php
 'scanner' => [
@@ -160,74 +201,43 @@ Edit `config/translation-manager.php`:
         'resources/js',
         'resources/views',
         'app/Filament',
-        'your/custom/path', // Add your paths
+        'your/custom/path',  // Add here
     ],
     'patterns' => [
-        '/\$t\([\'"]([^\'"]+)[\'"]\)/',
-        '/__\([\'"]([^\'"]+)[\'"]\)/',
-        '/your-custom-pattern/', // Add your patterns
+        '/\$t\([\'"]([^\'"]+)[\'"]\)/',   // Vue: $t('key')
+        '/__\([\'"]([^\'"]+)[\'"]\)/',    // Laravel: __('key')
+        '/@lang\([\'"]([^\'"]+)[\'"]\)/', // Blade: @lang('key')
     ],
 ],
 ```
 
 ### Translation Scopes
 
-Organize translations by scope:
+Organize translations by context:
 
 ```php
 'scopes' => [
     'global' => 'Global translations (frontend)',
-    'admin' => 'Admin panel translations',
-    'auth' => 'Authentication messages',
-    'validation' => 'Validation messages',
-    'your-scope' => 'Your custom scope',
+    'admin' => 'Admin panel',
+    'auth' => 'Authentication',
+    'validation' => 'Form validation',
 ],
 ```
 
-Filter by scope in Filament:
+Filter by scope in Filament: **Translations** → **Scope** dropdown filter.
 
-1. Go to **Translations** resource
-2. Use **Scope** filter dropdown
-3. Select your scope
-
-### Rate Limiting
-
-Avoid hitting OpenAI API limits:
+### Queue & Rate Limiting
 
 ```php
+'queue' => [
+    'connection' => 'database',
+    'batch_size' => 50,
+],
+
 'rate_limit' => [
     'enabled' => true,
     'delay_between_requests' => 1000, // milliseconds
 ],
-```
-
----
-
-## 🏗️ Database Structure
-
-### Languages Table
-
-```sql
-id          BIGINT AUTO_INCREMENT
-code        VARCHAR(10) UNIQUE (e.g., 'en', 'fr')
-name        VARCHAR(255) (e.g., 'English', 'Français')
-flag        VARCHAR(10) (e.g., 'us', 'fr')
-is_active   BOOLEAN DEFAULT FALSE
-created_at  TIMESTAMP
-updated_at  TIMESTAMP
-```
-
-### Translations Table
-
-```sql
-id          BIGINT AUTO_INCREMENT
-key         VARCHAR(255) (e.g., 'home.welcome')
-value       JSON (e.g., {"en": "Welcome", "fr": "Bienvenue"})
-scope       VARCHAR(50) DEFAULT 'global'
-created_at  TIMESTAMP
-updated_at  TIMESTAMP
-
-UNIQUE INDEX(key, scope)
 ```
 
 ---
@@ -282,77 +292,57 @@ Use in Vue components:
 
 ---
 
-## 📦 Package Structure
-
-```
-archive-translation-module/
-├── config/
-│   └── translation-manager.php
-├── database/
-│   ├── migrations/
-│   │   ├── create_languages_table.php
-│   │   ├── create_translations_table.php
-│   │   └── add_scope_to_translations_table.php
-│   └── seeders/
-│       └── PredefinedLanguagesSeeder.php
-└── src/
-    ├── Console/Commands/
-    │   └── TranslateCommand.php
-    ├── Filament/Resources/
-    │   ├── Languages/
-    │   └── Translations/
-    ├── Jobs/
-    │   └── BatchTranslateMissingKeys.php
-    ├── Models/
-    │   ├── Language.php
-    │   └── Translation.php
-    ├── Observers/
-    │   ├── LanguageObserver.php
-    │   └── TranslationObserver.php
-    ├── Services/
-    │   ├── TranslationAiService.php
-    │   ├── TranslationFileService.php
-    │   └── TranslationScannerService.php
-    └── TranslationManagerServiceProvider.php
-```
-
----
-
 ## 🐛 Troubleshooting
 
 ### "Bad Gateway" or Timeout Errors
 
-- **Cause**: Synchronous AI translation taking too long
-- **Solution**: Use queue worker for background processing
+**Problem:** AI translation taking too long, request times out  
+**Solution:** Run queue worker for background processing
 
 ```bash
+# Configure in .env
+QUEUE_CONNECTION=database
+
+# Run worker  
 php artisan queue:work
 ```
 
 ### Missing Translations After Activating Language
 
-- **Cause**: Observer creates records, but values are null
-- **Solution**: Use "AI Translate Missing" bulk action to fill values
+**Problem:** New language shows empty translations  
+**Solution:** Use **"AI Translate Missing"** bulk action in Filament
+
+1. Go to **Translations** → Select missing translations
+2. Click **"AI Translate Missing"** bulk action
+3. Queue processes translations in background
 
 ### OpenAI Rate Limit Errors
 
-- **Solution**: Enable rate limiting in config
+**Problem:** Getting rate limited by OpenAI  
+**Solution:** Increase delay in config (enabled by default)
 
 ```php
 'rate_limit' => [
     'enabled' => true,
-    'delay_between_requests' => 1000,
+    'delay_between_requests' => 1500, // Increase from 1000 to 1500ms
 ],
 ```
 
-### Codebase Scanner Not Finding Keys
+### Scanner Not Finding Keys
 
-- **Solution**: Check scanner patterns match your syntax
+**Problem:** "Scan Codebase" button finds 0 keys  
+**Solution:** Verify scanner paths and patterns
 
 ```php
-'patterns' => [
-    '/\$t\([\'"]([^\'"]+)[\'"]\)/', // Vue
-    '/__\([\'"]([^\'"]+)[\'"]\)/',  // Laravel
+'scanner' => [
+    'paths' => [
+        'resources/js',      // Ensure paths exist
+        'resources/views',
+    ],
+    'patterns' => [
+        '/\$t\([\'"]([^\'"]+)[\'"]\)/',   // Vue
+        '/__\([\'"]([^\'"]+)[\'"]\)/',    // Laravel
+    ],
 ],
 ```
 

@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Languages\Pages;
+namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages;
 
-use App\Filament\Resources\Languages\LanguageResource;
+use AbaAbdellah\TranslationManager\Filament\Resources\Languages\LanguageResource;
 use Filament\Resources\Pages\ListRecords;
 
 class ListLanguages extends ListRecords
