@@ -88,7 +88,7 @@ class TranslateCommand extends Command
     protected function scanKeys(): int
     {
         $this->info('Scanning codebase for translation keys...');
-        app(TranslationScannerService::class)->scan();
+        app(TranslationScannerService::class)->scanAndSync();
         $this->info('Scan complete!');
 
         return $this->showStatus();
