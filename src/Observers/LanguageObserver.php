@@ -106,20 +106,23 @@ class LanguageObserver
 
     /**
      * Remove a locale's key from all translations when a language is deleted.
+     * Uses chunked processing to avoid loading all translations into memory.
      */
     private function removeLocaleFromTranslations(string $code): void
     {
-        $translations = Translation::all();
         $cleaned = 0;
 
-        foreach ($translations as $translation) {
-            $text = $translation->text ?? [];
-            if (array_key_exists($code, $text)) {
-                unset($text[$code]);
-                $translation->update(['text' => $text]);
-                $cleaned++;
-            }
-        }
+        Translation::whereNotNull("text->{$code}")
+            ->chunkById(200, function ($translations) use ($code, &$cleaned) {
+                foreach ($translations as $translation) {
+                    $text = $translation->text ?? [];
+                    if (array_key_exists($code, $text)) {
+                        unset($text[$code]);
+                        $translation->update(['text' => $text]);
+                        $cleaned++;
+                    }
+                }
+            });
 
         Log::info("LanguageObserver: Removed '{$code}' from {$cleaned} translation rows.");
     }
@@ -174,6 +177,7 @@ class LanguageObserver
     {
         Cache::forget('active_locales');
         Cache::forget('active_locales_list');
+        Cache::forget('active_locales_codes');
         Cache::forget('default_locale');
         Cache::forget('translation_stats');
     }

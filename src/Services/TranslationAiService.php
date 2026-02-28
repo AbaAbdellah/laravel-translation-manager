@@ -106,7 +106,7 @@ class TranslationAiService
 
         return $this->callWithRetry(function () use ($text, $targetLanguage, $contextPrompt) {
             $result = OpenAI::chat()->create([
-                'model' => 'gpt-4o-mini',
+                'model' => config('openai.model', 'gpt-4o-mini'),
                 'temperature' => 0.3,
                 'messages' => [
                     [
@@ -136,7 +136,7 @@ class TranslationAiService
 
         return $this->callWithRetry(function () use ($key, $contextPrompt) {
             $result = OpenAI::chat()->create([
-                'model' => 'gpt-4o-mini',
+                'model' => config('openai.model', 'gpt-4o-mini'),
                 'temperature' => 0.2,
                 'messages' => [
                     [
@@ -200,7 +200,7 @@ class TranslationAiService
 
         $result = $this->callWithRetry(function () use ($json, $targetLanguage, $contextPrompt) {
             $response = OpenAI::chat()->create([
-                'model' => 'gpt-4o-mini',
+                'model' => config('openai.model', 'gpt-4o-mini'),
                 'temperature' => 0.3,
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [

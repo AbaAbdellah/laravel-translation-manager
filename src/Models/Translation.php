@@ -163,6 +163,7 @@ class Translation extends Model
 
     /**
      * Get translation stats per language (cached for 30 seconds).
+     * Uses aggregate queries instead of loading all rows into memory.
      */
     public static function getCachedStats(): array
     {
@@ -173,28 +174,29 @@ class Translation extends Model
                 return [];
             }
 
-            $translations = self::all(['text', 'scope']);
-            $totalKeys = $translations->count();
-            $userKeys = $translations->where('scope', 'user')->count();
-            $systemKeys = $translations->where('scope', 'system')->count();
+            $totalKeys = self::count();
+            $userKeys = self::where('scope', 'user')->count();
+            $systemKeys = self::where('scope', 'system')->count();
 
             $stats = [];
 
             foreach ($languages as $lang) {
-                $translated = $translations->filter(
-                    fn ($t) => !empty($t->text[$lang->code] ?? '')
-                )->count();
+                $code = $lang->code;
 
-                $userTranslated = $translations
-                    ->where('scope', 'user')
-                    ->filter(fn ($t) => !empty($t->text[$lang->code] ?? ''))
+                $translated = self::whereNotNull("text->{$code}")
+                    ->where("text->{$code}", '!=', '')
+                    ->count();
+
+                $userTranslated = self::where('scope', 'user')
+                    ->whereNotNull("text->{$code}")
+                    ->where("text->{$code}", '!=', '')
                     ->count();
 
                 $pct = $totalKeys > 0 ? round(($translated / $totalKeys) * 100) : 0;
 
                 $stats[$lang->id] = [
                     'name'             => $lang->name,
-                    'code'             => $lang->code,
+                    'code'             => $code,
                     'translated'       => $translated,
                     'total'            => $totalKeys,
                     'pct'              => $pct,
