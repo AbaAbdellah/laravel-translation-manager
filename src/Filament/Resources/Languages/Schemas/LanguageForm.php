@@ -54,7 +54,7 @@ class LanguageForm
             'bg' => ['name' => 'Български',  'flag' => 'bg'],
             'hr' => ['name' => 'Hrvatski',   'flag' => 'hr'],
             'sk' => ['name' => 'Slovenčina', 'flag' => 'sk'],
-            'sl' => ['name' => 'Slovenščina','flag' => 'si'],
+            'sl' => ['name' => 'Slovenščina', 'flag' => 'si'],
             'sr' => ['name' => 'Српски',     'flag' => 'rs'],
             'ca' => ['name' => 'Català',     'flag' => 'es'],
             'lt' => ['name' => 'Lietuvių',   'flag' => 'lt'],

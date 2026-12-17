@@ -27,7 +27,7 @@ class LanguageObserver
             $this->hydrateFromLangFiles($language);
             $this->dispatchAutoTranslation($language);
         }
-        
+
         $this->clearCache();
     }
 
@@ -59,6 +59,7 @@ class LanguageObserver
 
         if (empty($langValues)) {
             Log::info("LanguageObserver: No lang files found for [{$language->code}].");
+
             return;
         }
 
@@ -86,11 +87,12 @@ class LanguageObserver
         // Count missing translations
         $missing = Translation::where(function ($q) use ($language) {
             $q->whereNull("text->{$language->code}")
-              ->orWhere("text->{$language->code}", '=', '');
+                ->orWhere("text->{$language->code}", '=', '');
         })->count();
 
         if ($missing === 0) {
             Log::info("LanguageObserver: All translations already filled for [{$language->code}].");
+
             return;
         }
 
@@ -167,6 +169,7 @@ class LanguageObserver
                 $result[$fullKey] = $value;
             }
         }
+
         return $result;
     }
 

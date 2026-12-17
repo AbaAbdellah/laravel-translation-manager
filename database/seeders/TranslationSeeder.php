@@ -42,11 +42,12 @@ class TranslationSeeder extends Seeder
 
             if (empty($flat)) {
                 $this->command?->warn("No translation files found for {$language->code}");
+
                 continue;
             }
 
             $allByLocale[$language->code] = $flat;
-            $this->command?->info("Loaded " . count($flat) . " translations for {$language->name}");
+            $this->command?->info('Loaded '.count($flat)." translations for {$language->name}");
         }
 
         // Collect all unique keys across all locales
@@ -81,10 +82,10 @@ class TranslationSeeder extends Seeder
                 $updated++;
             } else {
                 Translation::create([
-                    'key'       => $key,
+                    'key' => $key,
                     'key_group' => $group,
-                    'scope'     => $scope,
-                    'text'      => $text,
+                    'scope' => $scope,
+                    'text' => $text,
                 ]);
                 $created++;
             }

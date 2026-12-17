@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('flag', 10)->nullable();
             $table->boolean('is_active')->default(false);
             $table->timestamps();
-            
+
             $table->index('is_active');
         });
     }

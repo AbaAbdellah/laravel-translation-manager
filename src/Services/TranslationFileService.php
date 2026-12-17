@@ -35,14 +35,14 @@ class TranslationFileService
             $langPath = lang_path("{$lang->code}.json");
 
             // Ensure lang directory exists
-            if (!File::isDirectory(dirname($langPath))) {
+            if (! File::isDirectory(dirname($langPath))) {
                 File::makeDirectory(dirname($langPath), 0755, true);
             }
 
             // Backup existing file before overwriting
             if (File::exists($langPath)) {
                 $backupDir = storage_path('app/translation-backups');
-                if (!File::isDirectory($backupDir)) {
+                if (! File::isDirectory($backupDir)) {
                     File::makeDirectory($backupDir, 0755, true);
                 }
 
@@ -53,7 +53,7 @@ class TranslationFileService
 
             File::put(
                 $langPath,
-                json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n"
+                json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n"
             );
             $filesWritten++;
         }

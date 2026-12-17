@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-translation-manager` will be documented in this file.
 
+## v1.1.0 - 2026-12-17
+
+### Added
+- Tenant-aware OpenAI rate limiting (per-tenant cooldown keys)
+- Per-tenant monthly token usage tracking and plan-based caps
+- Central-cache writes for token counters while tenancy is initialized
+- Support for `openai-php/laravel` `^0.22`
+
+### Changed
+- Filament 4 resource, form and table fixes
+- Translation scanner/export and observer cache handling improvements
+
 ## v1.0.0 - 2026-02-11
 
 ### Initial Release

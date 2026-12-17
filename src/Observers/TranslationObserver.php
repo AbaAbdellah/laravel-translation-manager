@@ -41,7 +41,7 @@ class TranslationObserver
     private function clearTranslationCaches(): void
     {
         foreach (Language::where('is_active', true)->pluck('code') as $code) {
-            Cache::forget('translations_' . $code);
+            Cache::forget('translations_'.$code);
         }
         Cache::forget('translation_stats');
     }

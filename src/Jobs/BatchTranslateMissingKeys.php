@@ -55,30 +55,34 @@ class BatchTranslateMissingKeys implements ShouldQueue
 
     protected function progressCacheKey(): string
     {
-        return "batch_translate_progress:{$this->localeCode}";
+        $tenantId = function_exists('tenant') ? tenant()?->getTenantKey() : null;
+
+        return $tenantId
+            ? "batch_translate_progress:tenant_{$tenantId}:{$this->localeCode}"
+            : "batch_translate_progress:{$this->localeCode}";
     }
 
     protected function updateProgress(int $translated, int $remaining): void
     {
         Cache::put($this->progressCacheKey(), [
-            'language'    => $this->languageName,
-            'translated'  => $translated,
-            'remaining'   => $remaining,
-            'last_id'     => $this->lastProcessedId,
-            'updated_at'  => now()->toDateTimeString(),
-            'status'      => 'running',
+            'language' => $this->languageName,
+            'translated' => $translated,
+            'remaining' => $remaining,
+            'last_id' => $this->lastProcessedId,
+            'updated_at' => now()->toDateTimeString(),
+            'status' => 'running',
         ], 3600);
     }
 
     protected function markProgressDone(int $totalTranslated): void
     {
         Cache::put($this->progressCacheKey(), [
-            'language'    => $this->languageName,
-            'translated'  => $totalTranslated,
-            'remaining'   => 0,
-            'last_id'     => $this->lastProcessedId,
-            'updated_at'  => now()->toDateTimeString(),
-            'status'      => 'done',
+            'language' => $this->languageName,
+            'translated' => $totalTranslated,
+            'remaining' => 0,
+            'last_id' => $this->lastProcessedId,
+            'updated_at' => now()->toDateTimeString(),
+            'status' => 'done',
         ], 300);
     }
 
@@ -87,7 +91,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
     public function handle(TranslationAiService $ai): void
     {
         $defaultLang = Language::where('is_default', true)->first();
-        if (!$defaultLang || $this->localeCode === $defaultLang->code) {
+        if (! $defaultLang || $this->localeCode === $defaultLang->code) {
             return;
         }
 
@@ -95,6 +99,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
         if ($ai->isRateLimited()) {
             $delay = max($ai->cooldownRemaining(), 3000);
             $this->release($delay);
+
             return;
         }
 
@@ -107,6 +112,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
         if ($totalRemaining === 0) {
             $this->markProgressDone(0);
             Log::info("BatchTranslate [{$this->languageName}]: already complete.");
+
             return;
         }
 
@@ -118,6 +124,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
                 // Check rate limit before each chunk
                 if ($ai->isRateLimited()) {
                     $this->reDispatchFromCurrentPosition($ai);
+
                     return false; // stop chunking
                 }
 
@@ -140,12 +147,13 @@ class BatchTranslateMissingKeys implements ShouldQueue
 
                 if (empty($translated) && $ai->isRateLimited()) {
                     $this->reDispatchFromCurrentPosition($ai);
+
                     return false;
                 }
 
                 $savedCount = 0;
                 foreach ($translated as $key => $value) {
-                    if (!is_string($value) || $value === '') {
+                    if (! is_string($value) || $value === '') {
                         continue;
                     }
 
@@ -166,7 +174,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
             });
 
         // Mark done if we finished without rate limit
-        if (!$ai->isRateLimited()) {
+        if (! $ai->isRateLimited()) {
             $this->markProgressDone($totalTranslated);
             Log::info("BatchTranslate [{$this->languageName}]: completed — {$totalTranslated} keys translated.");
         }
@@ -200,7 +208,7 @@ class BatchTranslateMissingKeys implements ShouldQueue
     {
         $query = Translation::where(function ($q) {
             $q->whereNull("text->{$this->localeCode}")
-              ->orWhere("text->{$this->localeCode}", '=', '');
+                ->orWhere("text->{$this->localeCode}", '=', '');
         });
 
         // Resume from last processed position
@@ -219,12 +227,12 @@ class BatchTranslateMissingKeys implements ShouldQueue
         Log::error("BatchTranslate [{$this->languageName}] FAILED permanently: {$exception->getMessage()}");
 
         Cache::put($this->progressCacheKey(), [
-            'language'   => $this->languageName,
+            'language' => $this->languageName,
             'translated' => 0,
-            'remaining'  => -1,
-            'last_id'    => $this->lastProcessedId,
+            'remaining' => -1,
+            'last_id' => $this->lastProcessedId,
             'updated_at' => now()->toDateTimeString(),
-            'status'     => 'failed',
+            'status' => 'failed',
         ], 3600);
     }
 }

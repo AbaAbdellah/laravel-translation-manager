@@ -29,7 +29,7 @@ class Translation extends Model
 
     protected $attributes = [
         'scope' => 'user',
-        'text'  => '{}',
+        'text' => '{}',
     ];
 
     // ─── Scope helpers ──────────────────────────────────────────
@@ -40,6 +40,7 @@ class Translation extends Model
     public static function detectScope(string $key): string
     {
         $group = explode('.', $key)[0] ?? '';
+
         return in_array($group, self::SYSTEM_GROUPS) ? 'system' : 'user';
     }
 
@@ -61,6 +62,7 @@ class Translation extends Model
         $text = $this->text ?? [];
         $text[$locale] = $value;
         $this->text = $text;
+
         return $this;
     }
 
@@ -72,6 +74,7 @@ class Translation extends Model
     public static function getTranslationFor(string $key, string $locale): ?string
     {
         $row = self::where('key', $key)->first();
+
         return $row?->getTranslation($locale);
     }
 
@@ -134,6 +137,7 @@ class Translation extends Model
                 return false;
             }
         }
+
         return true;
     }
 
@@ -149,14 +153,14 @@ class Translation extends Model
         $hasAll = true;
 
         foreach ($activeCodes as $code) {
-            if (!empty($text[$code] ?? '')) {
+            if (! empty($text[$code] ?? '')) {
                 $hasAny = true;
             } else {
                 $hasAll = false;
             }
         }
 
-        return $hasAny && !$hasAll;
+        return $hasAny && ! $hasAll;
     }
 
     // ─── Cached stats for widgets ───────────────────────────────
@@ -195,15 +199,15 @@ class Translation extends Model
                 $pct = $totalKeys > 0 ? round(($translated / $totalKeys) * 100) : 0;
 
                 $stats[$lang->id] = [
-                    'name'             => $lang->name,
-                    'code'             => $code,
-                    'translated'       => $translated,
-                    'total'            => $totalKeys,
-                    'pct'              => $pct,
-                    'is_default'       => $lang->is_default,
-                    'user_total'       => $userKeys,
-                    'user_translated'  => $userTranslated,
-                    'system_total'     => $systemKeys,
+                    'name' => $lang->name,
+                    'code' => $code,
+                    'translated' => $translated,
+                    'total' => $totalKeys,
+                    'pct' => $pct,
+                    'is_default' => $lang->is_default,
+                    'user_total' => $userKeys,
+                    'user_translated' => $userTranslated,
+                    'system_total' => $systemKeys,
                 ];
             }
 

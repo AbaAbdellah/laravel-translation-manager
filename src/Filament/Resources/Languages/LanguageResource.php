@@ -2,8 +2,6 @@
 
 namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages;
 
-use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\CreateLanguage;
-use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\EditLanguage;
 use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Pages\ListLanguages;
 use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Schemas\LanguageForm;
 use AbaAbdellah\TranslationManager\Filament\Resources\Languages\Tables\LanguagesTable;

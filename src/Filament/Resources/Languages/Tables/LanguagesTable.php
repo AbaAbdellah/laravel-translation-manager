@@ -2,6 +2,7 @@
 
 namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages\Tables;
 
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
@@ -23,7 +24,7 @@ class LanguagesTable
                     ->label('Active')
                     ->afterStateUpdated(function ($record, $state) {
                         if ($state) {
-                            \Filament\Notifications\Notification::make()
+                            Notification::make()
                                 ->success()
                                 ->title('Language activated!')
                                 ->body("Auto-translation job queued for {$record->name}. Run: php artisan queue:work")

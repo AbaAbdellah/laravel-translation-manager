@@ -17,7 +17,7 @@ return new class extends Migration
             $table->json('value'); // JSON object: {"en": "Welcome", "fr": "Bienvenue", "ar": "مرحبا"}
             $table->string('scope', 50)->default('global'); // 'global', 'admin', 'auth', 'validation', etc.
             $table->timestamps();
-            
+
             $table->index('scope');
             $table->unique(['key', 'scope']);
         });

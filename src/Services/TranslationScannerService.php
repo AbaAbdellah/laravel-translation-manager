@@ -4,7 +4,6 @@ namespace AbaAbdellah\TranslationManager\Services;
 
 use AbaAbdellah\TranslationManager\Models\Language;
 use AbaAbdellah\TranslationManager\Models\Translation;
-use AbaAbdellah\TranslationManager\Services\TranslationAiService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\Finder;
@@ -34,7 +33,7 @@ class TranslationScannerService
 
         $langJsonTranslations = $mergeLangFiles ? $this->loadLangJsonTranslations() : [];
 
-        if ($mergeLangFiles && !empty($langJsonTranslations)) {
+        if ($mergeLangFiles && ! empty($langJsonTranslations)) {
             $this->mergeLangJsonTranslations($langJsonTranslations);
         }
 
@@ -42,7 +41,7 @@ class TranslationScannerService
         $defaultLanguage = Language::where('is_default', true)->first();
         $activeLanguages = Language::where('is_active', true)->get();
 
-        if (!$defaultLanguage) {
+        if (! $defaultLanguage) {
             return 0;
         }
 
@@ -54,7 +53,7 @@ class TranslationScannerService
         foreach ($keys as $key) {
             $exists = Translation::where('key', $key)->exists();
 
-            if (!$exists) {
+            if (! $exists) {
                 $group = explode('.', $key)[0] ?? 'general';
                 $scope = Translation::detectScope($key);
                 $text = [];
@@ -63,7 +62,7 @@ class TranslationScannerService
                 $jsonDefault = $langJsonTranslations[$defaultCode][$key] ?? null;
                 $baseValue = $key;
 
-                if (!empty($jsonDefault)) {
+                if (! empty($jsonDefault)) {
                     $baseValue = $jsonDefault;
                 } elseif ($autoTranslate && $aiService && $this->looksLikeTechnicalKey($key)) {
                     $context = "Key: {$key}, Group: {$group}";
@@ -79,7 +78,7 @@ class TranslationScannerService
                     }
 
                     $jsonValue = $langJsonTranslations[$lang->code][$key] ?? null;
-                    if (!empty($jsonValue)) {
+                    if (! empty($jsonValue)) {
                         $text[$lang->code] = $jsonValue;
                     } elseif ($autoTranslate) {
                         $pendingTranslations[$lang->code][$key] = $baseValue;
@@ -108,13 +107,13 @@ class TranslationScannerService
             $dirty = false;
 
             foreach ($activeCodes as $code) {
-                if (!empty($text[$code] ?? '')) {
+                if (! empty($text[$code] ?? '')) {
                     continue; // already has a value
                 }
 
                 // Try lang file value first
                 $langValue = $langJsonTranslations[$code][$translation->key] ?? null;
-                if (!empty($langValue)) {
+                if (! empty($langValue)) {
                     $text[$code] = $langValue;
                     $dirty = true;
                 } elseif ($code !== $defaultCode) {
@@ -132,14 +131,14 @@ class TranslationScannerService
         }
 
         // ── Batch-translate all pending keys per language ────────
-        if ($autoTranslate && $aiService && !empty($pendingTranslations)) {
+        if ($autoTranslate && $aiService && ! empty($pendingTranslations)) {
             foreach ($pendingTranslations as $langCode => $items) {
                 if ($aiService->isRateLimited()) {
                     break;
                 }
 
                 $lang = $activeLanguages->firstWhere('code', $langCode);
-                if (!$lang) {
+                if (! $lang) {
                     continue;
                 }
 
@@ -167,7 +166,7 @@ class TranslationScannerService
     protected function looksLikeTechnicalKey(string $key): bool
     {
         // Contains dots or underscores AND no spaces → technical key
-        return !str_contains($key, ' ')
+        return ! str_contains($key, ' ')
             && (str_contains($key, '.') || str_contains($key, '_'));
     }
 
@@ -196,7 +195,7 @@ class TranslationScannerService
             // 2. Load PHP files (e.g. lang/en/admin.php, lang/en/frontend.php)
             $phpDir = lang_path($lang->code);
             if (File::isDirectory($phpDir)) {
-                $phpFiles = File::glob($phpDir . '/*.php');
+                $phpFiles = File::glob($phpDir.'/*.php');
                 foreach ($phpFiles as $phpFile) {
                     $group = pathinfo($phpFile, PATHINFO_FILENAME);
                     $data = include $phpFile;
@@ -208,7 +207,7 @@ class TranslationScannerService
                 }
             }
 
-            if (!empty($merged)) {
+            if (! empty($merged)) {
                 $byLocale[$lang->code] = $merged;
             }
         }
@@ -246,13 +245,13 @@ class TranslationScannerService
     {
         foreach ($translationsByLocale as $locale => $translations) {
             foreach ($translations as $key => $value) {
-                if (!is_string($key) || !is_string($value) || $value === '') {
+                if (! is_string($key) || ! is_string($value) || $value === '') {
                     continue;
                 }
 
                 $existing = Translation::where('key', $key)->first();
 
-                if (!$existing) {
+                if (! $existing) {
                     $group = explode('.', $key)[0] ?? 'general';
                     Translation::create([
                         'key' => $key,
@@ -260,6 +259,7 @@ class TranslationScannerService
                         'scope' => Translation::detectScope($key),
                         'text' => [$locale => $value],
                     ]);
+
                     continue;
                 }
 
@@ -280,7 +280,7 @@ class TranslationScannerService
      */
     protected function findKeysInCode(): array
     {
-        $finder = new Finder();
+        $finder = new Finder;
 
         $scanDirs = [];
         foreach ($this->directories as $dir) {
@@ -368,7 +368,7 @@ class TranslationScannerService
         }
 
         // Single word without dots — likely CSS class or variable, skip
-        if (preg_match('/^[a-z0-9-]+$/', $key) && !str_contains($key, '.')) {
+        if (preg_match('/^[a-z0-9-]+$/', $key) && ! str_contains($key, '.')) {
             return false;
         }
 
@@ -381,7 +381,7 @@ class TranslationScannerService
     protected function isValidNaturalKey(string $key): bool
     {
         // Must contain at least one space (to distinguish from dot-keys / variables)
-        if (!str_contains($key, ' ')) {
+        if (! str_contains($key, ' ')) {
             return false;
         }
 

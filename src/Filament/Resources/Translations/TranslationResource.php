@@ -10,17 +10,18 @@ use AbaAbdellah\TranslationManager\Services\TranslationAiService;
 use AbaAbdellah\TranslationManager\Services\TranslationFileService;
 use AbaAbdellah\TranslationManager\Services\TranslationScannerService;
 use BackedEnum;
-use UnitEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
-use Filament\Actions\BulkAction;
-use Filament\Tables\Columns\TextInputColumn;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -56,7 +57,7 @@ class TranslationResource extends Resource
         $languages = Language::where('is_active', true)->get();
 
         $columns = [
-            \Filament\Tables\Columns\IconColumn::make('status')
+            IconColumn::make('status')
                 ->label('')
                 ->icon(fn (Translation $record): string => match (true) {
                     $record->isFullyTranslated() => 'heroicon-s-check-circle',
@@ -113,9 +114,9 @@ class TranslationResource extends Resource
                 SelectFilter::make('scope')
                     ->label('View')
                     ->options([
-                        'user'   => '🌐 User-facing translations',
+                        'user' => '🌐 User-facing translations',
                         'system' => '🔧 System / Developer keys',
-                        'all'    => '📋 All translations',
+                        'all' => '📋 All translations',
                     ])
                     ->default('user')
                     ->query(function (Builder $query, array $data) {
@@ -130,13 +131,13 @@ class TranslationResource extends Resource
                 SelectFilter::make('translation_status')
                     ->label('Status')
                     ->options([
-                        'missing'  => 'Missing translations',
-                        'partial'  => 'Partial translations',
+                        'missing' => 'Missing translations',
+                        'partial' => 'Partial translations',
                         'complete' => 'Fully translated',
                     ])
                     ->query(function (Builder $query, array $data) {
                         $status = $data['value'] ?? null;
-                        if (!$status) {
+                        if (! $status) {
                             return;
                         }
 
@@ -146,12 +147,12 @@ class TranslationResource extends Resource
                             foreach ($activeCodes as $code) {
                                 $jsonPath = "$.{$code}";
                                 match ($status) {
-                                    'missing'  => $q->where(function ($sq) use ($jsonPath) {
+                                    'missing' => $q->where(function ($sq) use ($jsonPath) {
                                         $sq->whereNull("text->{$jsonPath}")
-                                           ->orWhere("text->{$jsonPath}", '');
+                                            ->orWhere("text->{$jsonPath}", '');
                                     }),
                                     'complete' => $q->where("text->{$jsonPath}", '!=', '')->whereNotNull("text->{$jsonPath}"),
-                                    'partial'  => $q, // handled below
+                                    'partial' => $q, // handled below
                                 };
                             }
 
@@ -163,7 +164,7 @@ class TranslationResource extends Resource
                                         $jsonPath = "$.{$code}";
                                         $pq->orWhere(function ($inner) use ($jsonPath) {
                                             $inner->whereNull("text->{$jsonPath}")
-                                                  ->orWhere("text->{$jsonPath}", '');
+                                                ->orWhere("text->{$jsonPath}", '');
                                         });
                                     }
                                 });
@@ -173,7 +174,7 @@ class TranslationResource extends Resource
                                         $jsonPath = "$.{$code}";
                                         $pq->orWhere(function ($inner) use ($jsonPath) {
                                             $inner->where("text->{$jsonPath}", '!=', '')
-                                                  ->whereNotNull("text->{$jsonPath}");
+                                                ->whereNotNull("text->{$jsonPath}");
                                         });
                                     }
                                 });
@@ -206,7 +207,7 @@ class TranslationResource extends Resource
 
                         foreach ($localeCodes as $code) {
                             $language = Language::where('code', $code)->first();
-                            if (!$language) {
+                            if (! $language) {
                                 continue;
                             }
 
@@ -219,7 +220,7 @@ class TranslationResource extends Resource
                         }
 
                         Notification::make()
-                            ->title('Batch translation queued for ' . count($localeCodes) . ' language(s)')
+                            ->title('Batch translation queued for '.count($localeCodes).' language(s)')
                             ->body('Check the progress widget for live updates.')
                             ->success()
                             ->send();
@@ -234,15 +235,15 @@ class TranslationResource extends Resource
                     ->modalHeading('Sync Translations')
                     ->modalDescription('Choose how you want to sync the database with your codebase.')
                     ->form([
-                        \Filament\Forms\Components\Toggle::make('clean')
+                        Toggle::make('clean')
                             ->label('Clean Database First')
                             ->helperText('Warning: This will delete ALL existing translations before scanning.')
                             ->default(false),
-                        \Filament\Forms\Components\Toggle::make('merge_lang_files')
+                        Toggle::make('merge_lang_files')
                             ->label('Merge lang/*.json (DB wins)')
                             ->helperText('Pull values from lang JSON files only when DB is empty.')
                             ->default(true),
-                        \Filament\Forms\Components\Toggle::make('auto_translate')
+                        Toggle::make('auto_translate')
                             ->label('Auto-Translate (AI)')
                             ->helperText('Automatically translate new keys using OpenAI.')
                             ->default(true),
@@ -314,14 +315,14 @@ class TranslationResource extends Resource
 
                                 foreach ($records as $record) {
                                     $existing = $record->getTranslation($lang->code);
-                                    if (!empty($existing)) {
+                                    if (! empty($existing)) {
                                         continue;
                                     }
 
                                     $sourceText = $record->getTranslation($defaultLang->code ?? 'en');
 
                                     // Humanize technical keys
-                                    if (empty($sourceText) || (!str_contains($sourceText, ' ') && (str_contains($sourceText, '.') || str_contains($sourceText, '_')))) {
+                                    if (empty($sourceText) || (! str_contains($sourceText, ' ') && (str_contains($sourceText, '.') || str_contains($sourceText, '_')))) {
                                         $sourceText = $aiService->guessFromKey($record->key, "Key: {$record->key}") ?? $record->key;
                                         $record->setTranslation($defaultLang->code ?? 'en', $sourceText)->save();
                                     }
@@ -400,7 +401,7 @@ class TranslationResource extends Resource
                 ->modalHeading('Scan for Translation Keys')
                 ->modalDescription('Automatically find all translation keys in your Vue, Blade, and PHP files.')
                 ->form([
-                    \Filament\Forms\Components\Toggle::make('auto_translate')
+                    Toggle::make('auto_translate')
                         ->label('Auto-Translate New Keys (AI)')
                         ->helperText('Automatically translate newly discovered keys using OpenAI.')
                         ->default(false),

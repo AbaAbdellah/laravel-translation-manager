@@ -13,11 +13,9 @@ use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentIcon;
-use Illuminate\Filesystem\Filesystem;
-use Livewire\Features\SupportTesting\Testable;
+use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Spatie\LaravelPackageTools\Commands\InstallCommand;
 
 class TranslationManagerServiceProvider extends PackageServiceProvider
 {
@@ -49,11 +47,11 @@ class TranslationManagerServiceProvider extends PackageServiceProvider
     {
         // Register models
         $this->app->bind('translation', function () {
-            return new Translation();
+            return new Translation;
         });
 
         $this->app->bind('language', function () {
-            return new Language();
+            return new Language;
         });
     }
 

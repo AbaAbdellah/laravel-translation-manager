@@ -25,13 +25,13 @@ class TranslateCommand extends Command
         $action = $this->argument('action');
 
         return match ($action) {
-            'status'      => $this->showStatus(),
-            'scan'        => $this->scanKeys(),
-            'hydrate'     => $this->hydrateFromJson(),
-            'translate'   => $this->translateMissing(),
-            'publish'     => $this->publishJsonFiles(),
+            'status' => $this->showStatus(),
+            'scan' => $this->scanKeys(),
+            'hydrate' => $this->hydrateFromJson(),
+            'translate' => $this->translateMissing(),
+            'publish' => $this->publishJsonFiles(),
             'clear-cache' => $this->clearCache(),
-            default       => $this->error("Unknown action: {$action}") ?? 1,
+            default => $this->error("Unknown action: {$action}") ?? 1,
         };
     }
 
@@ -51,7 +51,7 @@ class TranslateCommand extends Command
 
             foreach ($translations as $t) {
                 $value = $t->getTranslation($lang->code);
-                if (!empty($value)) {
+                if (! empty($value)) {
                     $translated++;
                 } else {
                     $empty++;
@@ -113,37 +113,38 @@ class TranslateCommand extends Command
                 $decoded = json_decode(file_get_contents($jsonPath), true);
                 if (is_array($decoded)) {
                     $flat = $this->flattenArray($decoded);
-                    $this->info("  {$lang->code}.json: " . count($flat) . " entries");
+                    $this->info("  {$lang->code}.json: ".count($flat).' entries');
                 }
             }
 
             // 2. Load PHP files (e.g. lang/en/admin.php, lang/en/frontend.php)
             $phpDir = lang_path($lang->code);
             if (is_dir($phpDir)) {
-                $phpFiles = glob($phpDir . '/*.php');
+                $phpFiles = glob($phpDir.'/*.php');
                 foreach ($phpFiles as $phpFile) {
                     $group = pathinfo($phpFile, PATHINFO_FILENAME);
                     $data = include $phpFile;
                     if (is_array($data)) {
                         $phpFlat = $this->flattenArray($data, $group);
                         $flat = array_merge($flat, $phpFlat);
-                        $this->info("  {$lang->code}/{$group}.php: " . count($phpFlat) . " entries");
+                        $this->info("  {$lang->code}/{$group}.php: ".count($phpFlat).' entries');
                     }
                 }
             }
 
             if (empty($flat)) {
                 $this->warn("  {$lang->code}: no lang files found — skipping");
+
                 continue;
             }
 
-            $this->info("  {$lang->code}: " . count($flat) . " total entries");
+            $this->info("  {$lang->code}: ".count($flat).' total entries');
 
             $created = $updated = 0;
             foreach ($flat as $key => $value) {
                 $existing = Translation::where('key', $key)->first();
 
-                if (!$existing) {
+                if (! $existing) {
                     $group = explode('.', $key)[0] ?? 'general';
                     Translation::withoutEvents(fn () => Translation::create([
                         'key' => $key,
@@ -187,6 +188,7 @@ class TranslateCommand extends Command
         }
 
         $this->clearCache();
+
         return 0;
     }
 
@@ -207,15 +209,18 @@ class TranslateCommand extends Command
         $langFilter = $this->option('lang');
 
         foreach ($targets as $lang) {
-            if ($langFilter && $lang->code !== $langFilter) continue;
+            if ($langFilter && $lang->code !== $langFilter) {
+                continue;
+            }
 
             $missing = Translation::where(function ($q) use ($lang) {
                 $q->whereNull("text->{$lang->code}")
-                  ->orWhere("text->{$lang->code}", '=', '');
+                    ->orWhere("text->{$lang->code}", '=', '');
             })->count();
 
             if ($missing === 0) {
                 $this->info("{$lang->name}: fully translated!");
+
                 continue;
             }
 
@@ -229,6 +234,7 @@ class TranslateCommand extends Command
         }
 
         $this->info('Run "php artisan queue:work --stop-when-empty" to process jobs.');
+
         return 0;
     }
 
@@ -250,13 +256,14 @@ class TranslateCommand extends Command
     protected function clearCache(): int
     {
         foreach (Language::where('is_active', true)->get() as $lang) {
-            Cache::forget('translations_' . $lang->code);
+            Cache::forget('translations_'.$lang->code);
         }
         Cache::forget('translation_stats');
         Cache::forget('openai_rate_limit_until');
         Cache::forget('openai_rate_limit_hits');
 
         $this->info('Translation caches cleared!');
+
         return 0;
     }
 
@@ -273,6 +280,7 @@ class TranslateCommand extends Command
                 $result[$fullKey] = $value;
             }
         }
+
         return $result;
     }
 }

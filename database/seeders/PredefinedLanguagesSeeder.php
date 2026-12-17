@@ -67,6 +67,6 @@ class PredefinedLanguagesSeeder extends Seeder
             );
         }
 
-        $this->command->info('✅ Seeded ' . count($this->languages) . ' predefined languages');
+        $this->command->info('✅ Seeded '.count($this->languages).' predefined languages');
     }
 }

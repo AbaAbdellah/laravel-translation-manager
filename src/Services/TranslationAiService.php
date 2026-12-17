@@ -2,9 +2,9 @@
 
 namespace AbaAbdellah\TranslationManager\Services;
 
-use OpenAI\Laravel\Facades\OpenAI;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use OpenAI\Laravel\Facades\OpenAI;
 
 class TranslationAiService
 {
@@ -25,14 +25,165 @@ class TranslationAiService
 
     protected function hasApiKey(): bool
     {
-        return !empty(config('openai.api_key'));
+        return ! empty(config('openai.api_key'));
+    }
+
+    // ─── Tenant Context ──────────────────────────────────────────
+
+    protected function tenantId(): ?string
+    {
+        return function_exists('tenant') ? (tenant()?->getTenantKey() ? (string) tenant()->getTenantKey() : null) : null;
+    }
+
+    protected function rateLimitKey(string $suffix): string
+    {
+        $id = $this->tenantId();
+
+        return $id ? "openai_rate_limit_{$suffix}:tenant_{$id}" : "openai_rate_limit_{$suffix}";
+    }
+
+    // ─── Per-Tenant Monthly Usage Cap ────────────────────────────
+
+    public function isTenantLimitExceeded(): bool
+    {
+        $id = $this->tenantId();
+        if (! $id) {
+            return false;
+        }
+
+        $limit = $this->tenantMonthlyLimit();
+        if ($limit !== null && $limit !== -1) {
+            $used = (int) Cache::get($this->tenantMonthlyKey(), 0);
+            if ($used >= $limit) {
+                return true;
+            }
+        }
+
+        $tokenLimit = $this->tenantMonthlyTokenLimit();
+        if ($tokenLimit !== null && $tokenLimit !== -1) {
+            $usedTokens = $this->tenantMonthlyTokensUsed();
+            if ($usedTokens >= $tokenLimit) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function tenantMonthlyUsed(): int
+    {
+        return (int) Cache::get($this->tenantMonthlyKey(), 0);
+    }
+
+    public function tenantMonthlyTokensUsed(): int
+    {
+        $id = $this->tenantId();
+        if (! $id) {
+            return 0;
+        }
+
+        $key = $this->tenantTokenKey($id);
+
+        return (int) $this->runInCentralCache(fn () => Cache::get($key, 0));
+    }
+
+    protected function tenantMonthlyTokenLimit(): ?int
+    {
+        $tenant = function_exists('tenant') ? tenant() : null;
+        if (! $tenant) {
+            return null;
+        }
+
+        $plan = method_exists($tenant, 'getRelationValue') ? $tenant->plan : null;
+        if (! $plan) {
+            return null;
+        }
+
+        $configured = config("services.openai.token_limits.{$plan->slug}");
+
+        return $configured !== null ? (int) $configured : null;
+    }
+
+    protected function recordTenantTokens(int $tokens): void
+    {
+        if ($tokens <= 0) {
+            return;
+        }
+
+        $id = $this->tenantId();
+        if (! $id) {
+            return;
+        }
+
+        $key = $this->tenantTokenKey($id);
+
+        $this->runInCentralCache(function () use ($key, $tokens): void {
+            Cache::increment($key, $tokens);
+            Cache::put($key, Cache::get($key, 0), now()->addDays(35));
+        });
+    }
+
+    protected function tenantTokenKey(string $tenantId): string
+    {
+        return "openai_tokens:{$tenantId}:".now()->format('Y-m');
+    }
+
+    protected function runInCentralCache(callable $callback): mixed
+    {
+        if (function_exists('tenancy') && tenancy()->initialized) {
+            return tenancy()->central($callback);
+        }
+
+        return $callback();
+    }
+
+    protected function tenantMonthlyLimit(): ?int
+    {
+        $tenant = function_exists('tenant') ? tenant() : null;
+        if (! $tenant) {
+            return null;
+        }
+
+        $plan = method_exists($tenant, 'getRelationValue') ? $tenant->plan : null;
+        if (! $plan) {
+            return null;
+        }
+
+        // Plan seeder stores this as 'ai_translations' (-1 = unlimited)
+        $limit = $plan->features['max_ai_translations_monthly']
+            ?? $plan->features['ai_translations']
+            ?? null;
+
+        return $limit !== null ? (int) $limit : null;
+    }
+
+    protected function incrementTenantUsage(): void
+    {
+        $id = $this->tenantId();
+        if (! $id) {
+            return;
+        }
+
+        $key = $this->tenantMonthlyKey();
+        $ttl = now()->endOfMonth()->addDays(5);
+
+        if (Cache::has($key)) {
+            Cache::increment($key);
+        } else {
+            Cache::put($key, 1, $ttl);
+        }
+    }
+
+    protected function tenantMonthlyKey(): string
+    {
+        return 'tenant_ai_usage:'.($this->tenantId() ?? 'global').':'.now()->format('Y-m');
     }
 
     // ─── Rate Limiting with Exponential Backoff ──────────────────
 
     public function isRateLimited(): bool
     {
-        $until = Cache::get('openai_rate_limit_until');
+        $until = Cache::get($this->rateLimitKey('until'));
 
         return is_int($until) && $until > time();
     }
@@ -42,8 +193,8 @@ class TranslationAiService
      */
     public function cooldownRemaining(): int
     {
-        $until = Cache::get('openai_rate_limit_until');
-        if (!is_int($until)) {
+        $until = Cache::get($this->rateLimitKey('until'));
+        if (! is_int($until)) {
             return 0;
         }
 
@@ -56,8 +207,9 @@ class TranslationAiService
      */
     protected function markRateLimited(): void
     {
-        $consecutiveHits = (int) Cache::get('openai_rate_limit_hits', 0) + 1;
-        Cache::put('openai_rate_limit_hits', $consecutiveHits, 3600);
+        $hitsKey = $this->rateLimitKey('hits');
+        $consecutiveHits = (int) Cache::get($hitsKey, 0) + 1;
+        Cache::put($hitsKey, $consecutiveHits, 3600);
 
         $cooldown = min(
             $this->baseCooldownSeconds * (2 ** ($consecutiveHits - 1)),
@@ -65,7 +217,7 @@ class TranslationAiService
         );
 
         $until = time() + (int) $cooldown;
-        Cache::put('openai_rate_limit_until', $until, (int) $cooldown + 10);
+        Cache::put($this->rateLimitKey('until'), $until, (int) $cooldown + 10);
 
         Log::warning("OpenAI rate limit hit (#{$consecutiveHits}). Cooldown: {$cooldown}s.");
     }
@@ -75,9 +227,10 @@ class TranslationAiService
      */
     protected function markSuccess(): void
     {
-        $hits = (int) Cache::get('openai_rate_limit_hits', 0);
+        $hitsKey = $this->rateLimitKey('hits');
+        $hits = (int) Cache::get($hitsKey, 0);
         if ($hits > 0) {
-            Cache::put('openai_rate_limit_hits', max(0, $hits - 1), 3600);
+            Cache::put($hitsKey, max(0, $hits - 1), 3600);
         }
     }
 
@@ -86,9 +239,9 @@ class TranslationAiService
      */
     public function resetRateLimit(): void
     {
-        Cache::forget('openai_rate_limit_until');
-        Cache::forget('openai_rate_limit_hits');
-        Cache::forget('openai_rate_limit_logged');
+        Cache::forget($this->rateLimitKey('until'));
+        Cache::forget($this->rateLimitKey('hits'));
+        Cache::forget($this->rateLimitKey('logged'));
     }
 
     // ─── Single Translation ─────────────────────────────────────
@@ -98,7 +251,7 @@ class TranslationAiService
      */
     public function translate(string $text, string $targetLanguage, string $context = ''): ?string
     {
-        if (empty($text) || !$this->hasApiKey() || $this->isRateLimited()) {
+        if (empty($text) || ! $this->hasApiKey() || $this->isRateLimited() || $this->isTenantLimitExceeded()) {
             return null;
         }
 
@@ -117,6 +270,8 @@ class TranslationAiService
                 ],
             ]);
 
+            $this->recordTenantTokens((int) ($result->usage->totalTokens ?? 0));
+
             return trim($result->choices[0]->message->content, '"');
         }, 'Translation');
     }
@@ -128,7 +283,7 @@ class TranslationAiService
      */
     public function guessFromKey(string $key, string $context = ''): ?string
     {
-        if (!$this->hasApiKey() || $this->isRateLimited()) {
+        if (! $this->hasApiKey() || $this->isRateLimited() || $this->isTenantLimitExceeded()) {
             return null;
         }
 
@@ -147,6 +302,8 @@ class TranslationAiService
                 ],
             ]);
 
+            $this->recordTenantTokens((int) ($result->usage->totalTokens ?? 0));
+
             return trim($result->choices[0]->message->content, '"');
         }, 'GuessKey');
     }
@@ -161,7 +318,13 @@ class TranslationAiService
      */
     public function translateBatch(array $items, string $targetLanguage, string $context = ''): array
     {
-        if (empty($items) || !$this->hasApiKey() || $this->isRateLimited()) {
+        if (empty($items) || ! $this->hasApiKey() || $this->isRateLimited()) {
+            return [];
+        }
+
+        if ($this->isTenantLimitExceeded()) {
+            Log::warning('TranslationAiService: monthly tenant limit exceeded. Skipping batch.');
+
             return [];
         }
 
@@ -170,12 +333,16 @@ class TranslationAiService
         $allTranslated = [];
 
         foreach ($chunks as $chunk) {
-            if ($this->isRateLimited()) {
+            if ($this->isRateLimited() || $this->isTenantLimitExceeded()) {
                 break;
             }
 
             $translated = $this->translateBatchChunk($chunk, $targetLanguage, $context);
             $allTranslated = array_merge($allTranslated, $translated);
+
+            if (! empty($translated)) {
+                $this->incrementTenantUsage();
+            }
 
             // Small delay between sub-batches to be polite to the API
             if (count($chunks) > 1) {
@@ -212,20 +379,22 @@ class TranslationAiService
                 ],
             ]);
 
+            $this->recordTenantTokens((int) ($response->usage->totalTokens ?? 0));
+
             return trim($response->choices[0]->message->content ?? '');
         }, 'BatchTranslation');
 
-        if (!is_string($result) || $result === '') {
+        if (! is_string($result) || $result === '') {
             return [];
         }
 
         $decoded = json_decode($result, true);
 
-        if (!is_array($decoded)) {
+        if (! is_array($decoded)) {
             $decoded = $this->extractJsonObject($result);
         }
 
-        if (!is_array($decoded)) {
+        if (! is_array($decoded)) {
             return [];
         }
 
@@ -238,7 +407,7 @@ class TranslationAiService
                 break;
             }
 
-            $fallback = $this->translate($source, $targetLanguage, $context . " (key: {$key})");
+            $fallback = $this->translate($source, $targetLanguage, $context." (key: {$key})");
             if (is_string($fallback) && $fallback !== '') {
                 $decoded[$key] = $fallback;
             }
@@ -279,6 +448,7 @@ class TranslationAiService
                     $attempts++;
                     if ($attempts <= $maxRetries) {
                         sleep(2 ** $attempts); // 2s, 4s
+
                         continue;
                     }
                 }
@@ -307,13 +477,13 @@ class TranslationAiService
         }
 
         $start = strpos($trimmed, '{');
-        $end   = strrpos($trimmed, '}');
+        $end = strrpos($trimmed, '}');
 
         if ($start === false || $end === false || $end <= $start) {
             return null;
         }
 
-        $json    = substr($trimmed, $start, $end - $start + 1);
+        $json = substr($trimmed, $start, $end - $start + 1);
         $decoded = json_decode($json, true);
 
         return is_array($decoded) ? $decoded : null;
