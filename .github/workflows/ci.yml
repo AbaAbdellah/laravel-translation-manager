@@ -2,25 +2,29 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+env:
+  COMPOSER_ALLOW_SUPERUSER: '1'
+
 jobs:
   tests:
     runs-on: ubuntu-latest
+    container:
+      image: php:${{ matrix.php }}-cli-bookworm
     strategy:
       fail-fast: false
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: '${{ matrix.php }}'
-          extensions: intl, mbstring, pdo_sqlite, zip
-          coverage: none
+          persist-credentials: false
+      - run: sh .github/ci/install-tools.sh
       - run: composer validate --strict
       - run: composer update --prefer-dist --no-plugins --no-interaction
       - run: composer audit --locked
@@ -28,13 +32,13 @@ jobs:
 
   fresh-install:
     runs-on: ubuntu-latest
+    container:
+      image: php:8.3-cli-bookworm
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: '8.3'
-          extensions: intl, mbstring, pdo_sqlite, zip
-          coverage: none
+          persist-credentials: false
+      - run: sh .github/ci/install-tools.sh
       - name: Install from the current checkout into a fresh Laravel application
         shell: bash
         run: |
