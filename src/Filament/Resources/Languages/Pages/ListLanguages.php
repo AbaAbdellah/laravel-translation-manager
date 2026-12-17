@@ -16,7 +16,7 @@ class ListLanguages extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'Toggle languages ON to activate and auto-translate. Make sure queue worker is running: php artisan queue:work';
+        return 'Activate the languages you want to manage and select an active default language.';
     }
 
     protected function getHeaderActions(): array

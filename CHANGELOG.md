@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The next major release requires Laravel 12.70 or later in the 12.x series and OpenAI PHP for Laravel 0.22. Laravel 11 and older OpenAI PHP releases fall outside the supported dependency range.
+- Added a data-preserving migration for the original package schema and Composer autoloading for seeders.
+- Removed the global queue purge, fixed batch pagination and retries, and made incomplete translation results visible in progress data.
+- Added an explicit Filament panel plugin and required Laravel gates for sensitive operations.
+- Preserved unmanaged JSON keys on export and existing settings when reseeding languages.
+- Added regression tests and CI for fresh installs and supported dependency combinations.
+
 All notable changes to `laravel-translation-manager` will be documented in this file.
 
 ## v1.1.0 - 2026-12-17

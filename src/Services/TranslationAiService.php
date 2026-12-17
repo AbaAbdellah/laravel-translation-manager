@@ -259,8 +259,8 @@ class TranslationAiService
 
         return $this->callWithRetry(function () use ($text, $targetLanguage, $contextPrompt) {
             $result = OpenAI::chat()->create([
-                'model' => config('openai.model', 'gpt-4o-mini'),
-                'temperature' => 0.3,
+                'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
+                'temperature' => (float) config('translation-manager.openai.temperature', 0.3),
                 'messages' => [
                     [
                         'role' => 'system',
@@ -291,8 +291,8 @@ class TranslationAiService
 
         return $this->callWithRetry(function () use ($key, $contextPrompt) {
             $result = OpenAI::chat()->create([
-                'model' => config('openai.model', 'gpt-4o-mini'),
-                'temperature' => 0.2,
+                'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
+                'temperature' => (float) config('translation-manager.openai.temperature', 0.2),
                 'messages' => [
                     [
                         'role' => 'system',
@@ -367,8 +367,8 @@ class TranslationAiService
 
         $result = $this->callWithRetry(function () use ($json, $targetLanguage, $contextPrompt) {
             $response = OpenAI::chat()->create([
-                'model' => config('openai.model', 'gpt-4o-mini'),
-                'temperature' => 0.3,
+                'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
+                'temperature' => (float) config('translation-manager.openai.temperature', 0.3),
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [
@@ -414,7 +414,22 @@ class TranslationAiService
             $fallbackCount++;
         }
 
-        return $decoded;
+        return array_filter(
+            array_intersect_key($decoded, $items),
+            function ($value, $key) use ($items) {
+                if (! is_string($value) || trim($value) === '') {
+                    return false;
+                }
+
+                preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $items[$key], $source);
+                preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $value, $target);
+                sort($source[0]);
+                sort($target[0]);
+
+                return $source[0] === $target[0];
+            },
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     // ─── Retry Wrapper ──────────────────────────────────────────

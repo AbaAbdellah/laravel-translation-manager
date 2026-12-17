@@ -25,7 +25,9 @@ class LanguageObserver
         // If language was just activated, trigger translation
         if ($language->wasChanged('is_active') && $language->is_active) {
             $this->hydrateFromLangFiles($language);
-            $this->dispatchAutoTranslation($language);
+            if (config('translation-manager.queue.auto_translate_on_activation')) {
+                $this->dispatchAutoTranslation($language);
+            }
         }
 
         $this->clearCache();
@@ -66,8 +68,7 @@ class LanguageObserver
         $filled = 0;
         foreach ($langValues as $key => $value) {
             $translation = Translation::where('key', $key)->first();
-            if ($translation) {
-                $translation->setTranslation($language->code, $value)->save();
+            if ($translation?->saveMissingTranslation($language->code, $value)) {
                 $filled++;
             }
         }
@@ -85,10 +86,7 @@ class LanguageObserver
         }
 
         // Count missing translations
-        $missing = Translation::where(function ($q) use ($language) {
-            $q->whereNull("text->{$language->code}")
-                ->orWhere("text->{$language->code}", '=', '');
-        })->count();
+        $missing = Translation::missingFor($language->code)->count();
 
         if ($missing === 0) {
             Log::info("LanguageObserver: All translations already filled for [{$language->code}].");
@@ -101,8 +99,6 @@ class LanguageObserver
         dispatch(new BatchTranslateMissingKeys(
             localeCode: $language->code,
             languageName: $language->name,
-            chunkSize: 15,
-            delaySeconds: 1,
         ));
     }
 

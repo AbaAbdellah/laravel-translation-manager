@@ -6,6 +6,8 @@ use AbaAbdellah\TranslationManager\Models\Language;
 use AbaAbdellah\TranslationManager\Models\Translation;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 class TranslationFileService
 {
@@ -29,9 +31,6 @@ class TranslationFileService
                 continue;
             }
 
-            // Sort keys for deterministic output (easier diffs)
-            ksort($translations);
-
             $langPath = lang_path("{$lang->code}.json");
 
             // Ensure lang directory exists
@@ -46,15 +45,20 @@ class TranslationFileService
                     File::makeDirectory($backupDir, 0755, true);
                 }
 
-                $timestamp = now()->format('Y-m-d_His');
-                $backupPath = "{$backupDir}/{$lang->code}_{$timestamp}.json";
-                File::copy($langPath, $backupPath);
+                $existing = json_decode(File::get($langPath), flags: JSON_THROW_ON_ERROR);
+                if (! is_object($existing)) {
+                    throw new RuntimeException("Expected a JSON object in {$langPath}.");
+                }
+                $translations = array_replace((array) $existing, $translations);
+                $backupPath = "{$backupDir}/{$lang->code}_".now()->format('Y-m-d_His').'_'.Str::uuid().'.json';
+                if (! File::copy($langPath, $backupPath)) {
+                    throw new RuntimeException("Could not back up {$langPath}.");
+                }
             }
 
-            File::put(
-                $langPath,
-                json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n"
-            );
+            ksort($translations);
+            $json = json_encode((object) $translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            File::replace($langPath, $json."\n");
             $filesWritten++;
         }
 

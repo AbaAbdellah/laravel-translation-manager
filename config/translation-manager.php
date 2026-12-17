@@ -36,9 +36,10 @@ return [
     |
     */
     'queue' => [
-        'connection' => env('TRANSLATION_QUEUE_CONNECTION', 'database'),
-        'queue' => env('TRANSLATION_QUEUE_NAME', 'default'),
-        'batch_size' => env('TRANSLATION_BATCH_SIZE', 50),
+        'connection' => env('TRANSLATION_QUEUE_CONNECTION'),
+        'queue' => env('TRANSLATION_QUEUE_NAME'),
+        'batch_size' => env('TRANSLATION_BATCH_SIZE', 15),
+        'auto_translate_on_activation' => env('TRANSLATION_AUTO_ON_ACTIVATION', false),
     ],
 
     /*

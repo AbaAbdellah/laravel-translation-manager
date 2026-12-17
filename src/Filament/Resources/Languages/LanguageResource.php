@@ -11,6 +11,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 
 class LanguageResource extends Resource
 {
@@ -20,24 +21,29 @@ class LanguageResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Language;
 
+    public static function canViewAny(): bool
+    {
+        return Gate::allows('translation-manager.view') && parent::canViewAny();
+    }
+
     public static function getModelLabel(): string
     {
-        return __('admin.language.resource.label');
+        return __('Language');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('admin.language.resource.plural_label');
+        return __('Languages');
     }
 
     public static function getNavigationLabel(): string
     {
-        return __('admin.language.resource.navigation_label');
+        return __('Languages');
     }
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.navigation_groups.system');
+        return config('translation-manager.filament.navigation_group');
     }
 
     public static function form(Schema $schema): Schema

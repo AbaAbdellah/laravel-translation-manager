@@ -6,6 +6,7 @@ use AbaAbdellah\TranslationManager\Models\Language;
 use AbaAbdellah\TranslationManager\Models\Translation;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use LogicException;
 use Symfony\Component\Finder\Finder;
 
 class TranslationScannerService
@@ -28,7 +29,15 @@ class TranslationScannerService
     public function scanAndSync(bool $clean = false, bool $autoTranslate = false, bool $mergeLangFiles = true): int
     {
         if ($clean) {
-            Translation::truncate();
+            if ($autoTranslate || ! Language::where('is_default', true)->where('is_active', true)->exists()) {
+                throw new LogicException('A clean scan requires an active default language and AI translation to be disabled.');
+            }
+
+            return (new Translation)->getConnection()->transaction(function () use ($mergeLangFiles) {
+                Translation::query()->delete();
+
+                return $this->scanAndSync(mergeLangFiles: $mergeLangFiles);
+            });
         }
 
         $langJsonTranslations = $mergeLangFiles ? $this->loadLangJsonTranslations() : [];
@@ -38,7 +47,7 @@ class TranslationScannerService
         }
 
         $keys = $this->findKeysInCode();
-        $defaultLanguage = Language::where('is_default', true)->first();
+        $defaultLanguage = Language::where('is_default', true)->where('is_active', true)->first();
         $activeLanguages = Language::where('is_active', true)->get();
 
         if (! $defaultLanguage) {
@@ -144,7 +153,7 @@ class TranslationScannerService
 
                 $translated = $aiService->translateBatch($items, $lang->name, 'Scanner auto-translate');
 
-                foreach ($translated as $tKey => $tValue) {
+                foreach (array_intersect_key($translated, $items) as $tKey => $tValue) {
                     if (is_string($tValue) && $tValue !== '') {
                         Translation::updateTranslationFor($tKey, $langCode, $tValue);
                     }

@@ -2,6 +2,7 @@
 
 namespace AbaAbdellah\TranslationManager\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -64,6 +65,26 @@ class Translation extends Model
         $this->text = $text;
 
         return $this;
+    }
+
+    public function scopeMissingFor(Builder $query, string $locale): Builder
+    {
+        $path = "text->{$locale}";
+
+        return $query->where(fn (Builder $query) => $query->whereNull($path)->orWhere($path, ''));
+    }
+
+    public function saveMissingTranslation(string $locale, string $value): bool
+    {
+        return $this->getConnection()->transaction(function () use ($locale, $value) {
+            $current = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
+
+            if (! $current || $current->getTranslation($locale) !== '') {
+                return false;
+            }
+
+            return $current->setTranslation($locale, $value)->save();
+        });
     }
 
     // ─── Static helpers for updating translations ───────────────
