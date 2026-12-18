@@ -20,18 +20,18 @@
     ],
     "require": {
         "php": "^8.2",
-        "laravel/framework": "^11.0|^12.0",
+        "laravel/framework": "^12.70",
         "filament/filament": "^4.0",
-        "openai-php/laravel": "^0.10 || ^0.18 || ^0.22",
+        "openai-php/laravel": "^0.22",
         "spatie/laravel-package-tools": "^1.16"
     },
     "require-dev": {
-        "orchestra/testbench": "^9.0",
         "phpunit/phpunit": "^11.0"
     },
     "autoload": {
         "psr-4": {
-            "AbaAbdellah\\TranslationManager\\": "src/"
+            "AbaAbdellah\\TranslationManager\\": "src/",
+            "AbaAbdellah\\TranslationManager\\Database\\Seeders\\": "database/seeders/"
         }
     },
     "autoload-dev": {
@@ -46,6 +46,7 @@
             ]
         }
     },
-    "minimum-stability": "dev",
-    "prefer-stable": true
+    "scripts": {
+        "test": "@php vendor/bin/phpunit"
+    }
 }

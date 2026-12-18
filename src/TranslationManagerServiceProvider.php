@@ -135,7 +135,7 @@ class TranslationManagerServiceProvider extends PackageServiceProvider
         return [
             'create_languages_table',
             'create_translations_table',
-            'add_scope_to_translations_table',
+            'align_translation_manager_schema',
         ];
     }
 }

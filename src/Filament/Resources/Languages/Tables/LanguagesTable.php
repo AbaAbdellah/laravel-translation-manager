@@ -2,10 +2,11 @@
 
 namespace AbaAbdellah\TranslationManager\Filament\Resources\Languages\Tables;
 
-use Filament\Notifications\Notification;
+use AbaAbdellah\TranslationManager\Models\Language;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 
 class LanguagesTable
 {
@@ -22,19 +23,29 @@ class LanguagesTable
                     ->formatStateUsing(fn (string $state): string => strtoupper($state)),
                 ToggleColumn::make('is_active')
                     ->label('Active')
-                    ->afterStateUpdated(function ($record, $state) {
-                        if ($state) {
-                            Notification::make()
-                                ->success()
-                                ->title('Language activated!')
-                                ->body("Auto-translation job queued for {$record->name}. Run: php artisan queue:work")
-                                ->persistent()
-                                ->send();
-                        }
+                    ->disabled(fn (Language $record) => $record->is_default || Gate::denies('translation-manager.edit'))
+                    ->updateStateUsing(function (Language $record, $state) {
+                        Gate::authorize('translation-manager.edit');
+                        abort_if($record->is_default, 422);
+
+                        $record->update(['is_active' => (bool) $state]);
+
+                        return $record->is_active;
                     }),
                 ToggleColumn::make('is_default')
                     ->label('Default')
-                    ->disabled(fn ($record) => $record->is_default), // Can't disable default
+                    ->disabled(fn (Language $record) => $record->is_default || ! $record->is_active || Gate::denies('translation-manager.edit'))
+                    ->updateStateUsing(function (Language $record, $state) {
+                        Gate::authorize('translation-manager.edit');
+                        abort_unless($state && $record->is_active, 422);
+
+                        $record->getConnection()->transaction(function () use ($record) {
+                            Language::where('is_default', true)->whereKeyNot($record->getKey())->update(['is_default' => false]);
+                            $record->update(['is_default' => true]);
+                        });
+
+                        return $record->is_default;
+                    }),
             ])
             ->filters([
                 //

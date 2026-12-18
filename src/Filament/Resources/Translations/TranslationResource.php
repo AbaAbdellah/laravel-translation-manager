@@ -28,6 +28,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 
 class TranslationResource extends Resource
 {
@@ -35,9 +36,14 @@ class TranslationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Language;
 
+    public static function canViewAny(): bool
+    {
+        return Gate::allows('translation-manager.view') && parent::canViewAny();
+    }
+
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.navigation_groups.system');
+        return config('translation-manager.filament.navigation_group');
     }
 
     public static function getEloquentQuery(): Builder
@@ -95,7 +101,10 @@ class TranslationResource extends Resource
             $columns[] = TextInputColumn::make("lang_{$language->code}")
                 ->label(strtoupper($language->code))
                 ->getStateUsing(fn (Translation $record) => $record->getTranslation($language->code))
+                ->disabled(fn () => Gate::denies('translation-manager.edit'))
                 ->updateStateUsing(function (Translation $record, $state) use ($language) {
+                    Gate::authorize('translation-manager.edit');
+
                     $record->setTranslation($language->code, $state ?? '')->save();
                     Cache::forget('translation_stats');
                 })
@@ -145,7 +154,7 @@ class TranslationResource extends Resource
 
                         $query->where(function ($q) use ($status, $activeCodes) {
                             foreach ($activeCodes as $code) {
-                                $jsonPath = "$.{$code}";
+                                $jsonPath = $code;
                                 match ($status) {
                                     'missing' => $q->where(function ($sq) use ($jsonPath) {
                                         $sq->whereNull("text->{$jsonPath}")
@@ -159,9 +168,8 @@ class TranslationResource extends Resource
                             // Partial: at least one filled AND at least one empty
                             if ($status === 'partial') {
                                 $q->where(function ($pq) use ($activeCodes) {
-                                    $hasAny = false;
                                     foreach ($activeCodes as $code) {
-                                        $jsonPath = "$.{$code}";
+                                        $jsonPath = $code;
                                         $pq->orWhere(function ($inner) use ($jsonPath) {
                                             $inner->whereNull("text->{$jsonPath}")
                                                 ->orWhere("text->{$jsonPath}", '');
@@ -171,7 +179,7 @@ class TranslationResource extends Resource
                                 // Also must have at least one non-empty
                                 $q->where(function ($pq) use ($activeCodes) {
                                     foreach ($activeCodes as $code) {
-                                        $jsonPath = "$.{$code}";
+                                        $jsonPath = $code;
                                         $pq->orWhere(function ($inner) use ($jsonPath) {
                                             $inner->where("text->{$jsonPath}", '!=', '')
                                                 ->whereNotNull("text->{$jsonPath}");
@@ -185,12 +193,13 @@ class TranslationResource extends Resource
             ->headerActions([
                 // ── AI Batch Translate (Queued) ─────────────────
                 Action::make('ai_batch_translate')
+                    ->authorize('translation-manager.translate')
                     ->label('AI Batch Translate (Queued)')
                     ->icon('heroicon-o-sparkles')
                     ->color('warning')
                     ->requiresConfirmation()
                     ->modalHeading('AI Batch Translate')
-                    ->modalDescription('Translate missing keys in batches using a queued job. Progress is tracked live.')
+                    ->modalDescription('Send missing translations to OpenAI using the configured queue.')
                     ->form([
                         Select::make('languages')
                             ->label('Target Languages')
@@ -206,7 +215,7 @@ class TranslationResource extends Resource
                         $localeCodes = $data['languages'] ?? [];
 
                         foreach ($localeCodes as $code) {
-                            $language = Language::where('code', $code)->first();
+                            $language = Language::where('code', $code)->where('is_active', true)->where('is_default', false)->first();
                             if (! $language) {
                                 continue;
                             }
@@ -214,20 +223,18 @@ class TranslationResource extends Resource
                             dispatch(new BatchTranslateMissingKeys(
                                 localeCode: $language->code,
                                 languageName: $language->name,
-                                chunkSize: 15,
-                                delaySeconds: 1,
                             ));
                         }
 
                         Notification::make()
                             ->title('Batch translation queued for '.count($localeCodes).' language(s)')
-                            ->body('Check the progress widget for live updates.')
                             ->success()
                             ->send();
                     }),
 
                 // ── Sync with Codebase ──────────────────────────
                 Action::make('scan_codebase')
+                    ->authorize('translation-manager.edit')
                     ->label('Sync with Codebase')
                     ->icon('heroicon-o-magnifying-glass')
                     ->color('primary')
@@ -236,6 +243,7 @@ class TranslationResource extends Resource
                     ->modalDescription('Choose how you want to sync the database with your codebase.')
                     ->form([
                         Toggle::make('clean')
+                            ->visible(fn () => Gate::allows('translation-manager.delete'))
                             ->label('Clean Database First')
                             ->helperText('Warning: This will delete ALL existing translations before scanning.')
                             ->default(false),
@@ -244,33 +252,44 @@ class TranslationResource extends Resource
                             ->helperText('Pull values from lang JSON files only when DB is empty.')
                             ->default(true),
                         Toggle::make('auto_translate')
+                            ->visible(fn () => Gate::allows('translation-manager.translate'))
                             ->label('Auto-Translate (AI)')
                             ->helperText('Automatically translate new keys using OpenAI.')
-                            ->default(true),
+                            ->default(false),
                     ])
                     ->action(function (array $data, TranslationScannerService $service) {
+                        $clean = (bool) ($data['clean'] ?? false);
+                        $autoTranslate = (bool) ($data['auto_translate'] ?? false);
+                        if ($clean) {
+                            Gate::authorize('translation-manager.delete');
+                        }
+                        if ($autoTranslate) {
+                            Gate::authorize('translation-manager.translate');
+                        }
+
                         $count = $service->scanAndSync(
-                            clean: $data['clean'],
-                            autoTranslate: $data['auto_translate'],
+                            clean: $clean,
+                            autoTranslate: $autoTranslate && ! $clean,
                             mergeLangFiles: $data['merge_lang_files'] ?? true
                         );
 
                         Cache::forget('translation_stats');
 
                         Notification::make()
-                            ->title($count > 0 ? "Synced {$count} new keys!" : 'Codebase is in sync.')
+                            ->title("Scan finished. {$count} new keys found in source.")
                             ->success()
                             ->send();
                     }),
 
                 // ── Publish to Files ────────────────────────────
                 Action::make('publish_files')
+                    ->authorize('translation-manager.publish')
                     ->label('Publish to Files')
                     ->icon('heroicon-o-cloud-arrow-up')
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Publish Translations')
-                    ->modalDescription('This will write all translations from the database to your lang/*.json files. Existing files will be overwritten.')
+                    ->modalDescription('Merge database translations into your JSON files and back up existing files.')
                     ->action(function (TranslationFileService $service) {
                         $count = $service->publish();
 
@@ -282,6 +301,7 @@ class TranslationResource extends Resource
 
                 // ── Reset Rate Limit ────────────────────────────
                 Action::make('reset_rate_limit')
+                    ->authorize('translation-manager.translate')
                     ->label('Reset API Cooldown')
                     ->icon('heroicon-o-arrow-path')
                     ->color('gray')
@@ -301,6 +321,7 @@ class TranslationResource extends Resource
             ->bulkActions([
                 BulkActionGroup::make([
                     BulkAction::make('ai_auto_translate')
+                        ->authorize(['translation-manager.edit', 'translation-manager.translate'])
                         ->label('AI Auto-Translate')
                         ->icon('heroicon-m-sparkles')
                         ->color('success')
@@ -308,6 +329,8 @@ class TranslationResource extends Resource
                         ->action(function (Collection $records, TranslationAiService $aiService) use ($languages) {
                             $defaultLang = $languages->where('is_default', true)->first();
                             $nonDefaultLanguages = $languages->where('is_default', false);
+                            $requested = 0;
+                            $saved = 0;
 
                             // Build a batch payload for all selected keys at once
                             foreach ($nonDefaultLanguages as $lang) {
@@ -315,7 +338,7 @@ class TranslationResource extends Resource
 
                                 foreach ($records as $record) {
                                     $existing = $record->getTranslation($lang->code);
-                                    if (! empty($existing)) {
+                                    if ($existing !== '') {
                                         continue;
                                     }
 
@@ -324,7 +347,6 @@ class TranslationResource extends Resource
                                     // Humanize technical keys
                                     if (empty($sourceText) || (! str_contains($sourceText, ' ') && (str_contains($sourceText, '.') || str_contains($sourceText, '_')))) {
                                         $sourceText = $aiService->guessFromKey($record->key, "Key: {$record->key}") ?? $record->key;
-                                        $record->setTranslation($defaultLang->code ?? 'en', $sourceText)->save();
                                     }
 
                                     $payload[$record->key] = $sourceText;
@@ -334,12 +356,14 @@ class TranslationResource extends Resource
                                     continue;
                                 }
 
+                                $requested += count($payload);
                                 // Use batch API call instead of individual calls
                                 $translated = $aiService->translateBatch($payload, $lang->name, 'Bulk translate from workdesk');
 
-                                foreach ($translated as $key => $value) {
-                                    if (is_string($value) && $value !== '') {
-                                        Translation::updateTranslationFor($key, $lang->code, $value);
+                                foreach ($records as $record) {
+                                    $value = $translated[$record->key] ?? null;
+                                    if (is_string($value) && $value !== '' && $record->saveMissingTranslation($lang->code, $value)) {
+                                        $saved++;
                                     }
                                 }
 
@@ -348,18 +372,17 @@ class TranslationResource extends Resource
                                         ->title('Rate limited — some languages may not be translated yet')
                                         ->warning()
                                         ->send();
-                                    break;
+
+                                    return;
                                 }
                             }
 
                             Cache::forget('translation_stats');
 
-                            Notification::make()
-                                ->title('AI Translation Complete!')
-                                ->success()
-                                ->send();
+                            $notification = Notification::make()->title("Saved {$saved} of {$requested} requested translations");
+                            ($saved === $requested ? $notification->success() : $notification->warning())->send();
                         }),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->authorize('translation-manager.delete'),
                 ]),
             ]);
     }
@@ -383,45 +406,6 @@ class TranslationResource extends Resource
     {
         return [
             'index' => ManageTranslations::route('/'),
-        ];
-    }
-
-    /**
-     * Get header scan action for easy codebase scanning
-     * Simple users can click "Scan Codebase" button instead of running artisan commands
-     */
-    public static function getHeaderScanAction(): array
-    {
-        return [
-            Action::make('scan_codebase')
-                ->label('Scan Codebase')
-                ->icon('heroicon-o-magnifying-glass')
-                ->color('primary')
-                ->requiresConfirmation()
-                ->modalHeading('Scan for Translation Keys')
-                ->modalDescription('Automatically find all translation keys in your Vue, Blade, and PHP files.')
-                ->form([
-                    Toggle::make('auto_translate')
-                        ->label('Auto-Translate New Keys (AI)')
-                        ->helperText('Automatically translate newly discovered keys using OpenAI.')
-                        ->default(false),
-                ])
-                ->action(function (array $data) {
-                    $service = app(TranslationScannerService::class);
-                    $count = $service->scanAndSync(
-                        clean: false,
-                        autoTranslate: $data['auto_translate'] ?? false,
-                        mergeLangFiles: true
-                    );
-
-                    Cache::forget('translation_stats');
-
-                    Notification::make()
-                        ->title($count > 0 ? "Found {$count} new translation keys!" : 'No new keys found.')
-                        ->body($count > 0 ? 'Go to Translations to view and translate them.' : 'Your codebase is in sync.')
-                        ->success()
-                        ->send();
-                }),
         ];
     }
 }

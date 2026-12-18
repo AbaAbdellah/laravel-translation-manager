@@ -9,14 +9,13 @@ use AbaAbdellah\TranslationManager\Services\TranslationFileService;
 use AbaAbdellah\TranslationManager\Services\TranslationScannerService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 
 class TranslateCommand extends Command
 {
     protected $signature = 'translations:manage
                             {action=status : Action to run: status, scan, hydrate, translate, publish, clear-cache}
                             {--lang= : Target language code (e.g., fr, ar)}
-                            {--force : Force re-translation of existing values}';
+                            {--force : Replace existing values when hydrating from files}';
 
     protected $description = 'Manage translations: scan, hydrate from JSON, translate via AI, publish, and check status';
 
@@ -74,10 +73,6 @@ class TranslateCommand extends Command
             ['Language', 'Code', 'Total Keys', 'Translated', 'Missing', 'Coverage'],
             $rows
         );
-
-        $jobs = DB::table('jobs')->count();
-        $failed = DB::table('failed_jobs')->count();
-        $this->info("Queue: {$jobs} pending, {$failed} failed");
 
         return 0;
     }
@@ -197,26 +192,33 @@ class TranslateCommand extends Command
      */
     protected function translateMissing(): int
     {
-        // Clear rate limit
-        Cache::forget('openai_rate_limit_until');
-        Cache::forget('openai_rate_limit_hits');
+        if ($this->option('force')) {
+            $this->error('--force is only supported by hydrate.');
 
-        // Clear stale jobs
-        DB::table('jobs')->delete();
+            return self::INVALID;
+        }
 
-        $defaultLang = Language::where('is_default', true)->first();
-        $targets = Language::where('is_default', false)->where('is_active', true)->get();
+        if (! Language::where('is_default', true)->where('is_active', true)->exists()) {
+            $this->error('Set an active default language before translating.');
+
+            return self::FAILURE;
+        }
+
+        $targets = Language::where('is_default', false)->where('is_active', true);
         $langFilter = $this->option('lang');
+        if ($langFilter !== null) {
+            $targets->where('code', $langFilter);
+        }
 
-        foreach ($targets as $lang) {
-            if ($langFilter && $lang->code !== $langFilter) {
-                continue;
-            }
+        $languages = $targets->get();
+        if ($langFilter !== null && $languages->isEmpty()) {
+            $this->error("No active target language matches {$langFilter}.");
 
-            $missing = Translation::where(function ($q) use ($lang) {
-                $q->whereNull("text->{$lang->code}")
-                    ->orWhere("text->{$lang->code}", '=', '');
-            })->count();
+            return self::INVALID;
+        }
+
+        foreach ($languages as $lang) {
+            $missing = Translation::missingFor($lang->code)->count();
 
             if ($missing === 0) {
                 $this->info("{$lang->name}: fully translated!");
@@ -228,12 +230,10 @@ class TranslateCommand extends Command
             dispatch(new BatchTranslateMissingKeys(
                 localeCode: $lang->code,
                 languageName: $lang->name,
-                chunkSize: 15,
-                delaySeconds: 2,
             ));
         }
 
-        $this->info('Run "php artisan queue:work --stop-when-empty" to process jobs.');
+        $this->info('Run a worker for the configured translation queue.');
 
         return 0;
     }
@@ -259,8 +259,6 @@ class TranslateCommand extends Command
             Cache::forget('translations_'.$lang->code);
         }
         Cache::forget('translation_stats');
-        Cache::forget('openai_rate_limit_until');
-        Cache::forget('openai_rate_limit_hits');
 
         $this->info('Translation caches cleared!');
 

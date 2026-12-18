@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: '1'
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container:
+      image: php:${{ matrix.php }}-cli-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sh .github/ci/install-tools.sh
+      - run: composer validate --strict
+      - run: composer update --prefer-dist --no-plugins --no-interaction
+      - run: composer audit --locked
+      - run: composer test
+
+  fresh-install:
+    runs-on: ubuntu-latest
+    container:
+      image: php:8.3-cli-bookworm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sh .github/ci/install-tools.sh
+      - name: Install from the current checkout into a fresh Laravel application
+        shell: bash
+        run: |
+          composer create-project laravel/laravel "$RUNNER_TEMP/translation-host" "12.*" --no-install --no-scripts --no-interaction
+          cd "$RUNNER_TEMP/translation-host"
+          composer config repositories.translation-manager "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE\",\"options\":{\"symlink\":false,\"versions\":{\"abaabdellah/laravel-translation-manager\":\"2.0.0\"}}}"
+          composer config --no-plugins allow-plugins.php-http/discovery true
+          composer require abaabdellah/laravel-translation-manager:2.0.0 --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          export DB_CONNECTION=sqlite DB_DATABASE="$PWD/database/database.sqlite" CACHE_STORE=array QUEUE_CONNECTION=sync
+          touch "$DB_DATABASE"
+          php artisan translation-manager:install --no-interaction | tee "$RUNNER_TEMP/translation-install.log"
+          if grep -F "Can't locate path" "$RUNNER_TEMP/translation-install.log"; then exit 1; fi
+          test -f config/translation-manager.php
+          test "$(find database/migrations -name '*align_translation_manager_schema.php' | wc -l)" -eq 1
+          php artisan migrate --force
+          php artisan db:seed --class='AbaAbdellah\TranslationManager\Database\Seeders\PredefinedLanguagesSeeder' --force
+          mkdir -p lang
+          printf '{"Welcome":"Welcome"}\n' > lang/en.json
+          php artisan translations:manage scan
+          php artisan translations:manage status
+          php artisan translations:manage publish
+          grep -F '"Welcome": "Welcome"' lang/en.json
