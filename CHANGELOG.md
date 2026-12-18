@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.1.1 (unreleased)
+## v2.1.1
 
 - Validate language files before rebuilding the catalog. Keep existing strings during hydration, prefer JSON on conflicts and reject empty rebuilds.
 - Merge concurrent edits by locale, preserve human changes and skip stale AI output. Validate all files before publication and attempt rollback on write failure.
