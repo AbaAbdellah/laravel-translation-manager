@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## v2.1.0
 
-- The next major release requires Laravel 12.70 or later in the 12.x series and OpenAI PHP for Laravel 0.22. Laravel 11 and older OpenAI PHP releases fall outside the supported dependency range.
+- Added support for Laravel 13 and Filament 5 (Livewire 4), retaining Laravel 12 and Filament 4 (Livewire 3).
+- Expanded CI to exercise all four dependency combinations and verify panel registration in fresh Laravel applications.
+- Extended the Filament regression tests to cover both resource pages, authorization with real routes, translation editing and default language selection.
+
+## v2.0.0 - 2026-12-18
+
+- Requires Laravel 12.70 or later in the 12.x series and OpenAI PHP for Laravel 0.22. Laravel 11 and older OpenAI PHP releases fall outside the supported dependency range.
 - Added a data-preserving migration for the original package schema and Composer autoloading for seeders.
 - Removed the global queue purge, fixed batch pagination and retries, and made incomplete translation results visible in progress data.
 - Added an explicit Filament panel plugin and required Laravel gates for sensitive operations.

@@ -4,9 +4,15 @@ Manage application translations in a Filament panel, import existing language fi
 
 ## Requirements
 
-- PHP 8.2+ and Filament 4.
-- Laravel 12.70 or later in the 12.x series and OpenAI PHP for Laravel 0.22. Use a current patch release.
+- Laravel 12.70+ (12.x) or Laravel 13.x, with Filament 4 or Filament 5.
+- PHP 8.2+ for Laravel 12 and PHP 8.3+ for Laravel 13.
+- OpenAI PHP for Laravel 0.22. Use current patch releases of your dependencies.
 - A Laravel queue worker is required for asynchronous AI translation. Set an OpenAI API key only if you use AI features.
+
+| Laravel | Filament | Livewire |
+| --- | --- | --- |
+| 12 or 13 | 4.x | 3.x |
+| 12 or 13 | 5.x | 4.x |
 
 ## Install
 
@@ -49,7 +55,7 @@ composer install
 composer test
 ```
 
-The test suite boots a temporary Laravel application with SQLite in memory. GitHub Actions runs the regression suite on PHP 8.2 through 8.5 and installs the checkout into an official Laravel 12 application skeleton. See the [release checklist](GITHUB_PUBLISH.md).
+The test suite boots a temporary Laravel application with SQLite in memory. GitHub Actions tests all four Laravel and Filament combinations across PHP 8.2 through 8.5 where supported, and installs the checkout into fresh Laravel 12 and 13 applications with both Filament versions. See the [release checklist](GITHUB_PUBLISH.md).
 
 ## License
 

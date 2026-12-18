@@ -1,3 +1,3 @@
 # Package status
 
-The next release includes an upgrade migration, regression tests, a fresh-host CI workflow and an explicit Filament plugin with permission gates. See the [release checklist](GITHUB_PUBLISH.md) for the remaining publication checks and the [installation guide](INSTALLATION.md) for the upgrade steps.
+Version 2.1 adds Laravel 13 and Filament 5 support alongside Laravel 12 and Filament 4. The regression suite and fresh-host CI exercise each combination. See the [release checklist](GITHUB_PUBLISH.md) for publication checks and the [installation guide](INSTALLATION.md) for upgrade steps.
