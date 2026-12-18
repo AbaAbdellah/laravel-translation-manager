@@ -58,6 +58,7 @@ abstract class TestCase extends BaseTestCase
                         'username' => 'translations',
                         'password' => 'test_only',
                         'prefix' => 'tm_'.bin2hex(random_bytes(4)).'_',
+                        'prefix_indexes' => true,
                         'charset' => $driver === 'mysql' ? 'utf8mb4' : 'utf8',
                         'collation' => $driver === 'mysql' ? 'utf8mb4_bin' : 'default',
                     ],
