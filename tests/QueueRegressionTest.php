@@ -18,6 +18,7 @@ final class QueueRegressionTest extends TestCase
     {
         parent::setUp();
         $this->migratePackage();
+        config(['openai.api_key' => 'simulated']);
         Language::create(['code' => 'en', 'name' => 'English', 'is_active' => true, 'is_default' => true]);
         Language::create(['code' => 'fr', 'name' => 'French', 'is_active' => true]);
 

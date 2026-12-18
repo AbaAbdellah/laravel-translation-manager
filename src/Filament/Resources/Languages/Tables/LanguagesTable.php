@@ -19,29 +19,38 @@ class LanguagesTable
                     ->sortable()
                     ->description(fn ($record) => $record->code),
                 TextColumn::make('flag')
-                    ->label('Flag')
+                    ->label(__('Flag'))
                     ->formatStateUsing(fn (string $state): string => strtoupper($state)),
                 ToggleColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('Active'))
                     ->disabled(fn (Language $record) => $record->is_default || Gate::denies('translation-manager.edit'))
                     ->updateStateUsing(function (Language $record, $state) {
                         Gate::authorize('translation-manager.edit');
                         abort_if($record->is_default, 422);
 
-                        $record->update(['is_active' => (bool) $state]);
+                        $record->getConnection()->transaction(function () use ($record, $state) {
+                            $current = Language::lockForUpdate()->findOrFail($record->getKey());
+                            abort_if($current->is_default, 422);
+                            $current->update(['is_active' => (bool) $state]);
+                        });
+                        $record->refresh();
 
                         return $record->is_active;
                     }),
                 ToggleColumn::make('is_default')
-                    ->label('Default')
+                    ->label(__('Default'))
                     ->disabled(fn (Language $record) => $record->is_default || ! $record->is_active || Gate::denies('translation-manager.edit'))
                     ->updateStateUsing(function (Language $record, $state) {
                         Gate::authorize('translation-manager.edit');
                         abort_unless($state && $record->is_active, 422);
 
                         $record->getConnection()->transaction(function () use ($record) {
-                            Language::where('is_default', true)->whereKeyNot($record->getKey())->update(['is_default' => false]);
-                            $record->update(['is_default' => true]);
+                            $languages = Language::orderBy('id')->lockForUpdate()->get();
+                            $current = $languages->find($record->getKey());
+                            abort_unless($current?->is_active, 422);
+                            Language::where('is_default', true)->whereKeyNot($current->getKey())->update(['is_default' => false]);
+                            $current->update(['is_default' => true]);
+                            $record->refresh();
                         });
 
                         return $record->is_default;

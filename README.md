@@ -48,6 +48,8 @@ php artisan translations:manage publish
 
 `scan` and `hydrate` recognize flat JSON and top-level PHP language groups. Export writes JSON only. The package does not register a database translation loader. Laravel continues to resolve translations through its configured language files and loader.
 
+See the [2.1.1 upgrade notes](INSTALLATION.md#upgrading-to-211) for scanner configuration, AI quotas, worker isolation and safe publication. Back up the database before using the clean scan.
+
 ## Development
 
 ```sh

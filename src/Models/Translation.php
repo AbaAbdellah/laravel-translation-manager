@@ -67,6 +67,26 @@ class Translation extends Model
         return $this;
     }
 
+    // Merge only the locales changed by this editor into the latest row.
+    public function save(array $options = [])
+    {
+        if (! $this->exists || ! $this->isDirty('text')) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options) {
+            $latest = $this->newQuery()->lockForUpdate()->findOrFail($this->getKey());
+            $original = $this->getOriginal('text') ?? [];
+            $merged = array_replace($latest->text ?? [], array_diff_assoc($this->text, $original));
+            $merged = array_diff_key($merged, array_diff_key($original, $this->text));
+            $this->text = $latest->text;
+            $this->syncOriginalAttribute('text');
+            $this->text = $merged;
+
+            return parent::save($options);
+        });
+    }
+
     public function scopeMissingFor(Builder $query, string $locale): Builder
     {
         $path = "text->{$locale}";
@@ -74,12 +94,13 @@ class Translation extends Model
         return $query->where(fn (Builder $query) => $query->whereNull($path)->orWhere($path, ''));
     }
 
-    public function saveMissingTranslation(string $locale, string $value): bool
+    public function saveMissingTranslation(string $locale, string $value, ?string $sourceLocale = null): bool
     {
-        return $this->getConnection()->transaction(function () use ($locale, $value) {
+        return $this->getConnection()->transaction(function () use ($locale, $value, $sourceLocale) {
             $current = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
 
-            if (! $current || $current->getTranslation($locale) !== '') {
+            if (! $current || $current->getTranslation($locale) !== ''
+                || ($sourceLocale !== null && $current->getTranslation($sourceLocale) !== $this->getTranslation($sourceLocale))) {
                 return false;
             }
 
@@ -154,7 +175,7 @@ class Translation extends Model
         $text = $this->text ?? [];
 
         foreach ($activeCodes as $code) {
-            if (empty($text[$code] ?? '')) {
+            if ((($text[$code] ?? '') === '')) {
                 return false;
             }
         }
@@ -174,7 +195,7 @@ class Translation extends Model
         $hasAll = true;
 
         foreach ($activeCodes as $code) {
-            if (! empty($text[$code] ?? '')) {
+            if (! (($text[$code] ?? '') === '')) {
                 $hasAny = true;
             } else {
                 $hasAll = false;
@@ -190,9 +211,16 @@ class Translation extends Model
      * Get translation stats per language (cached for 30 seconds).
      * Uses aggregate queries instead of loading all rows into memory.
      */
+    public static function statsCacheKey(): string
+    {
+        $id = function_exists('tenant') ? tenant()?->getTenantKey() : null;
+
+        return $id === null ? 'translation_stats' : 'translation_stats:tenant_'.$id;
+    }
+
     public static function getCachedStats(): array
     {
-        return Cache::remember('translation_stats', 30, function () {
+        return Cache::remember(self::statsCacheKey(), 30, function () {
             $languages = Language::where('is_active', true)->get();
 
             if ($languages->isEmpty()) {

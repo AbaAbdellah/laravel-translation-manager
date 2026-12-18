@@ -4,6 +4,8 @@ namespace AbaAbdellah\TranslationManager\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use OpenAI\Exceptions\ErrorException;
+use OpenAI\Exceptions\RateLimitException;
 use OpenAI\Laravel\Facades\OpenAI;
 
 class TranslationAiService
@@ -32,14 +34,16 @@ class TranslationAiService
 
     protected function tenantId(): ?string
     {
-        return function_exists('tenant') ? (tenant()?->getTenantKey() ? (string) tenant()->getTenantKey() : null) : null;
+        $id = function_exists('tenant') ? tenant()?->getTenantKey() : null;
+
+        return $id === null ? null : (string) $id;
     }
 
     protected function rateLimitKey(string $suffix): string
     {
         $id = $this->tenantId();
 
-        return $id ? "openai_rate_limit_{$suffix}:tenant_{$id}" : "openai_rate_limit_{$suffix}";
+        return $id !== null ? "openai_rate_limit_{$suffix}:tenant_{$id}" : "openai_rate_limit_{$suffix}";
     }
 
     // ─── Per-Tenant Monthly Usage Cap ────────────────────────────
@@ -47,7 +51,7 @@ class TranslationAiService
     public function isTenantLimitExceeded(): bool
     {
         $id = $this->tenantId();
-        if (! $id) {
+        if ($id === null) {
             return false;
         }
 
@@ -78,7 +82,7 @@ class TranslationAiService
     public function tenantMonthlyTokensUsed(): int
     {
         $id = $this->tenantId();
-        if (! $id) {
+        if ($id === null) {
             return 0;
         }
 
@@ -111,15 +115,15 @@ class TranslationAiService
         }
 
         $id = $this->tenantId();
-        if (! $id) {
+        if ($id === null) {
             return;
         }
 
         $key = $this->tenantTokenKey($id);
 
         $this->runInCentralCache(function () use ($key, $tokens): void {
+            Cache::add($key, 0, now()->addDays(35));
             Cache::increment($key, $tokens);
-            Cache::put($key, Cache::get($key, 0), now()->addDays(35));
         });
     }
 
@@ -157,21 +161,25 @@ class TranslationAiService
         return $limit !== null ? (int) $limit : null;
     }
 
-    protected function incrementTenantUsage(): void
+    // Reserve one outbound request, including retries and single-key fallbacks.
+    protected function reserveRequest(): bool
     {
-        $id = $this->tenantId();
-        if (! $id) {
-            return;
+        if ($this->tenantId() === null) {
+            return true;
         }
 
         $key = $this->tenantMonthlyKey();
-        $ttl = now()->endOfMonth()->addDays(5);
 
-        if (Cache::has($key)) {
+        return Cache::lock($key.':reservation', 10)->block(3, function () use ($key) {
+            if ($this->isTenantLimitExceeded()) {
+                return false;
+            }
+
+            Cache::add($key, 0, now()->endOfMonth()->addDays(5));
             Cache::increment($key);
-        } else {
-            Cache::put($key, 1, $ttl);
-        }
+
+            return true;
+        });
     }
 
     protected function tenantMonthlyKey(): string
@@ -251,14 +259,15 @@ class TranslationAiService
      */
     public function translate(string $text, string $targetLanguage, string $context = ''): ?string
     {
-        if (empty($text) || ! $this->hasApiKey() || $this->isRateLimited() || $this->isTenantLimitExceeded()) {
+        if ($text === '' || ! $this->hasApiKey() || $this->isRateLimited() || $this->isTenantLimitExceeded()) {
             return null;
         }
 
         $contextPrompt = $context ? " Using context: '{$context}', " : ' ';
 
-        return $this->callWithRetry(function () use ($text, $targetLanguage, $contextPrompt) {
+        $translated = $this->callWithRetry(function () use ($text, $targetLanguage, $contextPrompt) {
             $result = OpenAI::chat()->create([
+                ...(config('translation-manager.openai.max_tokens') ? ['max_tokens' => (int) config('translation-manager.openai.max_tokens')] : []),
                 'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
                 'temperature' => (float) config('translation-manager.openai.temperature', 0.3),
                 'messages' => [
@@ -274,6 +283,8 @@ class TranslationAiService
 
             return trim($result->choices[0]->message->content, '"');
         }, 'Translation');
+
+        return is_string($translated) && $this->validTranslation($text, $translated) ? $translated : null;
     }
 
     // ─── Key Guessing ───────────────────────────────────────────
@@ -291,6 +302,7 @@ class TranslationAiService
 
         return $this->callWithRetry(function () use ($key, $contextPrompt) {
             $result = OpenAI::chat()->create([
+                ...(config('translation-manager.openai.max_tokens') ? ['max_tokens' => (int) config('translation-manager.openai.max_tokens')] : []),
                 'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
                 'temperature' => (float) config('translation-manager.openai.temperature', 0.2),
                 'messages' => [
@@ -338,15 +350,11 @@ class TranslationAiService
             }
 
             $translated = $this->translateBatchChunk($chunk, $targetLanguage, $context);
-            $allTranslated = array_merge($allTranslated, $translated);
-
-            if (! empty($translated)) {
-                $this->incrementTenantUsage();
-            }
+            $allTranslated = array_replace($allTranslated, $translated);
 
             // Small delay between sub-batches to be polite to the API
-            if (count($chunks) > 1) {
-                usleep(500_000); // 0.5s
+            if (count($chunks) > 1 && config('translation-manager.rate_limit.enabled', true)) {
+                usleep(max(0, (int) config('translation-manager.rate_limit.delay_between_requests', 1000)) * 1000);
             }
         }
 
@@ -359,7 +367,7 @@ class TranslationAiService
     protected function translateBatchChunk(array $items, string $targetLanguage, string $context): array
     {
         $contextPrompt = $context ? " Using context: '{$context}', " : ' ';
-        $json = json_encode($items, JSON_UNESCAPED_UNICODE);
+        $json = json_encode((object) $items, JSON_UNESCAPED_UNICODE);
 
         if ($json === false) {
             return [];
@@ -367,13 +375,14 @@ class TranslationAiService
 
         $result = $this->callWithRetry(function () use ($json, $targetLanguage, $contextPrompt) {
             $response = OpenAI::chat()->create([
+                ...(config('translation-manager.openai.max_tokens') ? ['max_tokens' => (int) config('translation-manager.openai.max_tokens')] : []),
                 'model' => config('openai.model') ?? config('translation-manager.openai.model', 'gpt-4o-mini'),
                 'temperature' => (float) config('translation-manager.openai.temperature', 0.3),
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [
                         'role' => 'system',
-                        'content' => "You are a professional translator.{$contextPrompt}Translate the JSON object values to {$targetLanguage}. Preserve Laravel placeholders (e.g., :name, :count). Return ONLY a valid JSON object with the same keys. Include every key. If a value cannot be translated, return the original value unchanged.",
+                        'content' => "You are a professional translator.{$contextPrompt}Translate the JSON object values to {$targetLanguage}. Preserve Laravel placeholders (e.g., :name, :count), plural selectors, separators and HTML tags exactly. Return ONLY a valid JSON object with the same keys. Include every key. If a value cannot be translated, return the original value unchanged.",
                     ],
                     ['role' => 'user', 'content' => $json],
                 ],
@@ -421,15 +430,35 @@ class TranslationAiService
                     return false;
                 }
 
-                preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $items[$key], $source);
-                preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $value, $target);
-                sort($source[0]);
-                sort($target[0]);
-
-                return $source[0] === $target[0];
+                return $this->validTranslation($items[$key], $value);
             },
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    private function validTranslation(string $input, string $value): bool
+    {
+        if (trim($value) === '') {
+            return false;
+        }
+
+        preg_match_all('/<\/?[a-z][^>]*>/i', $input, $inputTags);
+        preg_match_all('/<\/?[a-z][^>]*>/i', $value, $outputTags);
+        if ($inputTags[0] !== $outputTags[0]) {
+            return false;
+        }
+
+        preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $input, $source);
+        preg_match_all('/(?<![\pL\pN:]):[a-zA-Z_][a-zA-Z0-9_]*/u', $value, $target);
+        sort($source[0]);
+        sort($target[0]);
+
+        preg_match_all('/(?:^|\|)\s*(\{[^}]+\}|[\[\]][^\[\]]+[\[\]])/u', $input, $sourceRanges);
+        preg_match_all('/(?:^|\|)\s*(\{[^}]+\}|[\[\]][^\[\]]+[\[\]])/u', $value, $targetRanges);
+
+        return $source[0] === $target[0]
+            && $sourceRanges[1] === $targetRanges[1]
+            && substr_count($input, '|') === substr_count($value, '|');
     }
 
     // ─── Retry Wrapper ──────────────────────────────────────────
@@ -444,22 +473,26 @@ class TranslationAiService
 
         while ($attempts <= $maxRetries) {
             try {
+                if (! $this->reserveRequest()) {
+                    return null;
+                }
                 $result = $fn();
                 $this->markSuccess();
 
                 return $result;
             } catch (\Exception $e) {
+                $status = $e instanceof ErrorException ? $e->getStatusCode() : null;
                 $message = $e->getMessage();
 
                 // Rate-limit → mark and bail immediately
-                if (stripos($message, 'rate limit') !== false || stripos($message, '429') !== false) {
+                if ($status === 429 || $e instanceof RateLimitException || stripos($message, 'rate limit') !== false || stripos($message, '429') !== false) {
                     $this->markRateLimited();
 
                     return null;
                 }
 
                 // Transient server error → retry after short sleep
-                if (stripos($message, '500') !== false || stripos($message, '503') !== false || stripos($message, 'timeout') !== false) {
+                if (in_array($status, [500, 502, 503, 504], true) || stripos($message, '500') !== false || stripos($message, '503') !== false || stripos($message, 'timeout') !== false) {
                     $attempts++;
                     if ($attempts <= $maxRetries) {
                         sleep(2 ** $attempts); // 2s, 4s
@@ -468,7 +501,7 @@ class TranslationAiService
                     }
                 }
 
-                Log::error("AI {$label} Error (attempt {$attempts}): {$message}");
+                Log::error("AI {$label} failed", ['attempt' => $attempts, 'exception' => $e::class]);
 
                 return null;
             }
