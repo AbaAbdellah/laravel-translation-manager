@@ -20,8 +20,8 @@
     ],
     "require": {
         "php": "^8.2",
-        "laravel/framework": "^12.70",
-        "filament/filament": "^4.0",
+        "laravel/framework": "^12.70 || ^13.0",
+        "filament/filament": "^4.0 || ^5.0",
         "openai-php/laravel": "^0.22",
         "spatie/laravel-package-tools": "^1.16"
     },

@@ -4,6 +4,8 @@
 
 Follow the [installation commands](README.md#install). The seed command adds missing predefined languages and keeps existing language settings. If there is no default language, it selects an active language, preferring `app.locale`.
 
+Choose Filament 4 or 5 to match your application. Filament 5 uses Livewire 4, while Filament 4 uses Livewire 3. Laravel 13 requires PHP 8.3 or later. The [compatibility matrix](README.md#requirements) lists the supported combinations.
+
 ## Filament panel
 
 Create a panel first if the application does not have one.
@@ -65,7 +67,9 @@ If the queue settings are omitted, jobs use the application's connection and def
 
 Grant the PHP process write access to the language directory and to `storage/app/translation-backups`. Export merges database translations into existing JSON files. Keys only present in the file are preserved. Review the output and include the updated JSON files in deployment if your servers use immutable releases. PHP group files are left as provided by the application.
 
-For upgrades from 1.0 or 1.1, upgrade the host to a supported Laravel 12 patch release first. Back up the database and deploy while translation workers are stopped. After updating the package, publish migrations and run them.
+For upgrades from 1.0 or 1.1, upgrade the host to a supported Laravel 12 or 13 patch release first. Back up the database and deploy while translation workers are stopped. After updating the package, publish migrations and run them.
+
+Existing 2.0 installations can update to 2.1 while keeping their Laravel 12 and Filament 4 setup. If upgrading the host framework or panel, follow the [Laravel 13 upgrade guide](https://laravel.com/docs/13.x/upgrade) and the [Filament 5 upgrade guide](https://filamentphp.com/docs/5.x/upgrade-guide) as applicable. The package uses the same schema, panel plugin and permission gates for both supported major versions.
 
 ```sh
 php artisan vendor:publish --tag=translation-manager-migrations

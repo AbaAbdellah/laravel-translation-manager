@@ -32,7 +32,7 @@ abstract class TestCase extends BaseTestCase
 
         Facade::clearResolvedInstances();
         $this->app = Application::configure($this->directory)
-            ->withProviders([TranslationManagerServiceProvider::class])
+            ->withProviders([TranslationManagerServiceProvider::class, TestPanelProvider::class])
             ->withExceptions()
             ->create();
         $this->app->useLangPath($this->directory.'/lang');
