@@ -7,12 +7,6 @@ use AbaAbdellah\TranslationManager\Models\Language;
 use AbaAbdellah\TranslationManager\Models\Translation;
 use AbaAbdellah\TranslationManager\Observers\LanguageObserver;
 use AbaAbdellah\TranslationManager\Observers\TranslationObserver;
-use Filament\Support\Assets\AlpineComponent;
-use Filament\Support\Assets\Asset;
-use Filament\Support\Assets\Css;
-use Filament\Support\Assets\Js;
-use Filament\Support\Facades\FilamentAsset;
-use Filament\Support\Facades\FilamentIcon;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -45,6 +39,13 @@ class TranslationManagerServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
+        // The deferred OpenAI provider expects the host's openai configuration.
+        foreach (['api_key', 'organization'] as $key) {
+            if (! config()->has("openai.$key")) {
+                config(["openai.$key" => config("translation-manager.openai.$key")]);
+            }
+        }
+
         // Register models
         $this->app->bind('translation', function () {
             return new Translation;
@@ -61,36 +62,6 @@ class TranslationManagerServiceProvider extends PackageServiceProvider
         Translation::observe(TranslationObserver::class);
         Language::observe(LanguageObserver::class);
 
-        // Asset Registration
-        FilamentAsset::register(
-            $this->getAssets(),
-            $this->getAssetPackageName()
-        );
-
-        FilamentAsset::registerScriptData(
-            $this->getScriptData(),
-            $this->getAssetPackageName()
-        );
-
-        // Icon Registration
-        FilamentIcon::register($this->getIcons());
-    }
-
-    protected function getAssetPackageName(): ?string
-    {
-        return 'abaabdellah/laravel-translation-manager';
-    }
-
-    /**
-     * @return array<Asset>
-     */
-    protected function getAssets(): array
-    {
-        return [
-            // AlpineComponent::make('translation-manager', __DIR__ . '/../resources/dist/components/translation-manager.js'),
-            // Css::make('translation-manager-styles', __DIR__ . '/../resources/dist/translation-manager.css'),
-            // Js::make('translation-manager-scripts', __DIR__ . '/../resources/dist/translation-manager.js'),
-        ];
     }
 
     /**
@@ -103,33 +74,6 @@ class TranslationManagerServiceProvider extends PackageServiceProvider
         ];
     }
 
-    /**
-     * @return array<string>
-     */
-    protected function getIcons(): array
-    {
-        return [];
-    }
-
-    /**
-     * @return array<string>
-     */
-    protected function getRoutes(): array
-    {
-        return [];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function getScriptData(): array
-    {
-        return [];
-    }
-
-    /**
-     * @return array<string>
-     */
     protected function getMigrations(): array
     {
         return [

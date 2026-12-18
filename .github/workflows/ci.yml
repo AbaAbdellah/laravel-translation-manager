@@ -54,9 +54,9 @@ jobs:
         run: |
           composer create-project laravel/laravel "$RUNNER_TEMP/translation-host" "${{ matrix.laravel }}.*" --no-install --no-scripts --no-interaction
           cd "$RUNNER_TEMP/translation-host"
-          composer config repositories.translation-manager "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE\",\"options\":{\"symlink\":false,\"versions\":{\"abaabdellah/laravel-translation-manager\":\"2.1.0\"}}}"
+          composer config repositories.translation-manager "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE\",\"options\":{\"symlink\":false,\"versions\":{\"abaabdellah/laravel-translation-manager\":\"2.1.1\"}}}"
           composer config --no-plugins allow-plugins.php-http/discovery true
-          composer require abaabdellah/laravel-translation-manager:2.1.0 "filament/filament:${{ matrix.filament }}.*" --no-interaction --no-progress
+          composer require abaabdellah/laravel-translation-manager:2.1.1 "filament/filament:${{ matrix.filament }}.*" --no-interaction --no-progress
           cp .env.example .env
           php artisan key:generate
           export DB_CONNECTION=sqlite DB_DATABASE="$PWD/database/database.sqlite" CACHE_STORE=array QUEUE_CONNECTION=sync
@@ -70,6 +70,7 @@ jobs:
           mkdir -p lang
           printf '{"Welcome":"Welcome"}\n' > lang/en.json
           php artisan translations:manage scan
+          php artisan translations:manage hydrate
           php artisan translations:manage status
           php artisan translations:manage publish
           grep -F '"Welcome": "Welcome"' lang/en.json
@@ -91,3 +92,42 @@ jobs:
           php artisan route:list --path=admin --json > "$RUNNER_TEMP/panel-routes.json"
           grep -F 'filament.admin.resources.languages.index' "$RUNNER_TEMP/panel-routes.json"
           grep -F 'filament.admin.resources.translations.index' "$RUNNER_TEMP/panel-routes.json"
+
+  database-tests:
+    runs-on: ubuntu-latest
+    container:
+      image: php:8.3-cli-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [mysql, pgsql]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: translations_test
+          MYSQL_USER: translations
+          MYSQL_PASSWORD: test_only
+          MYSQL_ROOT_PASSWORD: root_test_only
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      pgsql:
+        image: postgres:16
+        env:
+          POSTGRES_DB: translations_test
+          POSTGRES_USER: translations
+          POSTGRES_PASSWORD: test_only
+        options: >-
+          --health-cmd "pg_isready -U translations -d translations_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: sh .github/ci/install-tools.sh
+      - run: apt-get install -y --no-install-recommends libpq-dev && docker-php-ext-install pdo_mysql pdo_pgsql
+      - run: composer update --prefer-dist --no-plugins --no-interaction
+      - run: composer test
+        env:
+          TRANSLATION_MANAGER_TEST_DB: ${{ matrix.database }}

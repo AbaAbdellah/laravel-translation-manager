@@ -1,3 +1,3 @@
 # Package status
 
-Version 2.1 adds Laravel 13 and Filament 5 support alongside Laravel 12 and Filament 4. The regression suite and fresh-host CI exercise each combination. See the [release checklist](GITHUB_PUBLISH.md) for publication checks and the [installation guide](INSTALLATION.md) for upgrade steps.
+Version 2.1.1 is in preparation for Laravel 12.70+ or 13 and Filament 4 or 5. See the [changes](CHANGELOG.md), [upgrade notes](INSTALLATION.md#upgrading-to-211) and [publication checks](GITHUB_PUBLISH.md). A passing checkout test does not establish registry availability.

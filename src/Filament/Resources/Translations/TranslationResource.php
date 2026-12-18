@@ -41,6 +41,11 @@ class TranslationResource extends Resource
         return Gate::allows('translation-manager.view') && parent::canViewAny();
     }
 
+    public static function getNavigationSort(): ?int
+    {
+        return (int) config('translation-manager.filament.navigation_sort', 2);
+    }
+
     public static function getNavigationGroup(): ?string
     {
         return config('translation-manager.filament.navigation_group');
@@ -55,33 +60,36 @@ class TranslationResource extends Resource
 
     public static function getModelLabel(): string
     {
-        return 'Translation Workdesk';
+        return __('Translation Workdesk');
     }
 
     public static function table(Table $table): Table
     {
         $languages = Language::where('is_active', true)->get();
 
+        $codes = $languages->pluck('code');
         $columns = [
             IconColumn::make('status')
-                ->label('')
-                ->icon(fn (Translation $record): string => match (true) {
-                    $record->isFullyTranslated() => 'heroicon-s-check-circle',
-                    $record->isPartiallyTranslated() => 'heroicon-s-exclamation-circle',
+                ->label(__('Status'))
+                ->getStateUsing(function (Translation $record) use ($codes) {
+                    $filled = $codes->filter(fn ($code) => $record->getTranslation($code) !== '')->count();
+
+                    return ! $filled ? 'missing' : ($filled === $codes->count() ? 'complete' : 'partial');
+                })
+                ->icon(fn (string $state) => match ($state) {
+                    'complete' => 'heroicon-s-check-circle',
+                    'partial' => 'heroicon-s-exclamation-circle',
                     default => 'heroicon-s-x-circle',
                 })
-                ->color(fn (Translation $record): string => match (true) {
-                    $record->isFullyTranslated() => 'success',
-                    $record->isPartiallyTranslated() => 'warning',
+                ->color(fn (string $state) => match ($state) {
+                    'complete' => 'success',
+                    'partial' => 'warning',
                     default => 'danger',
                 })
-                ->tooltip(fn (Translation $record): string => match (true) {
-                    $record->isFullyTranslated() => 'Fully Translated',
-                    $record->isPartiallyTranslated() => 'Partial Translation',
-                    default => 'Missing Translations',
-                }),
+                ->tooltip(fn (string $state) => __(ucfirst($state)))
+                ->extraAttributes(fn (string $state) => ['aria-label' => __(ucfirst($state))]),
             TextColumn::make('readable_label')
-                ->label('Text')
+                ->label(__('Text'))
                 ->getStateUsing(fn (Translation $record) => $record->getReadableLabel())
                 ->searchable(query: function (Builder $query, string $search): Builder {
                     return $query->where('key', 'like', "%{$search}%")
@@ -106,7 +114,7 @@ class TranslationResource extends Resource
                     Gate::authorize('translation-manager.edit');
 
                     $record->setTranslation($language->code, $state ?? '')->save();
-                    Cache::forget('translation_stats');
+                    Cache::forget(Translation::statsCacheKey());
                 })
                 ->extraAttributes(['style' => 'min-width: 200px']);
         }
@@ -115,13 +123,13 @@ class TranslationResource extends Resource
             ->columns($columns)
             ->groups([
                 Group::make('key_group')
-                    ->label('Group')
+                    ->label(__('Group'))
                     ->collapsible(),
             ])
             ->defaultGroup('key_group')
             ->filters([
                 SelectFilter::make('scope')
-                    ->label('View')
+                    ->label(__('View'))
                     ->options([
                         'user' => '🌐 User-facing translations',
                         'system' => '🔧 System / Developer keys',
@@ -135,10 +143,10 @@ class TranslationResource extends Resource
                         }
                     }),
                 SelectFilter::make('key_group')
-                    ->label('Group')
-                    ->options(fn () => Translation::query()->pluck('key_group', 'key_group')->unique()->filter()->toArray()),
+                    ->label(__('Group'))
+                    ->options(fn () => Translation::query()->distinct()->pluck('key_group', 'key_group')->unique()->filter()->toArray()),
                 SelectFilter::make('translation_status')
-                    ->label('Status')
+                    ->label(__('Status'))
                     ->options([
                         'missing' => 'Missing translations',
                         'partial' => 'Partial translations',
@@ -194,15 +202,16 @@ class TranslationResource extends Resource
                 // ── AI Batch Translate (Queued) ─────────────────
                 Action::make('ai_batch_translate')
                     ->authorize('translation-manager.translate')
-                    ->label('AI Batch Translate (Queued)')
+                    ->disabled(fn () => ! config('openai.api_key'))
+                    ->label(__('AI Batch Translate (Queued)'))
                     ->icon('heroicon-o-sparkles')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->modalHeading('AI Batch Translate')
-                    ->modalDescription('Send missing translations to OpenAI using the configured queue.')
+                    ->modalHeading(__('AI Batch Translate'))
+                    ->modalDescription(__('Send missing translations to OpenAI using the configured queue.'))
                     ->form([
                         Select::make('languages')
-                            ->label('Target Languages')
+                            ->label(__('Target Languages'))
                             ->options(fn () => Language::where('is_active', true)
                                 ->where('is_default', false)
                                 ->pluck('name', 'code')
@@ -235,26 +244,27 @@ class TranslationResource extends Resource
                 // ── Sync with Codebase ──────────────────────────
                 Action::make('scan_codebase')
                     ->authorize('translation-manager.edit')
-                    ->label('Sync with Codebase')
+                    ->label(__('Sync with Codebase'))
                     ->icon('heroicon-o-magnifying-glass')
                     ->color('primary')
                     ->requiresConfirmation()
-                    ->modalHeading('Sync Translations')
-                    ->modalDescription('Choose how you want to sync the database with your codebase.')
+                    ->modalHeading(__('Sync Translations'))
+                    ->modalDescription(__('Choose how you want to sync the database with your codebase.'))
                     ->form([
                         Toggle::make('clean')
                             ->visible(fn () => Gate::allows('translation-manager.delete'))
-                            ->label('Clean Database First')
-                            ->helperText('Warning: This will delete ALL existing translations before scanning.')
+                            ->label(__('Clean Database First'))
+                            ->helperText(__('Warning: This will delete ALL existing translations before scanning.'))
                             ->default(false),
                         Toggle::make('merge_lang_files')
-                            ->label('Merge lang/*.json (DB wins)')
-                            ->helperText('Pull values from lang JSON files only when DB is empty.')
+                            ->label(__('Merge JSON and PHP files (DB wins)'))
+                            ->helperText(__('Pull values from lang JSON files only when DB is empty.'))
                             ->default(true),
                         Toggle::make('auto_translate')
                             ->visible(fn () => Gate::allows('translation-manager.translate'))
-                            ->label('Auto-Translate (AI)')
-                            ->helperText('Automatically translate new keys using OpenAI.')
+                            ->disabled(fn () => ! config('openai.api_key'))
+                            ->label(__('Auto-Translate (AI)'))
+                            ->helperText(__('Queue all missing translations using OpenAI.'))
                             ->default(false),
                     ])
                     ->action(function (array $data, TranslationScannerService $service) {
@@ -273,7 +283,7 @@ class TranslationResource extends Resource
                             mergeLangFiles: $data['merge_lang_files'] ?? true
                         );
 
-                        Cache::forget('translation_stats');
+                        Cache::forget(Translation::statsCacheKey());
 
                         Notification::make()
                             ->title("Scan finished. {$count} new keys found in source.")
@@ -284,12 +294,12 @@ class TranslationResource extends Resource
                 // ── Publish to Files ────────────────────────────
                 Action::make('publish_files')
                     ->authorize('translation-manager.publish')
-                    ->label('Publish to Files')
+                    ->label(__('Publish to Files'))
                     ->icon('heroicon-o-cloud-arrow-up')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Publish Translations')
-                    ->modalDescription('Merge database translations into your JSON files and back up existing files.')
+                    ->modalHeading(__('Publish Translations'))
+                    ->modalDescription(__('Merge database translations into your JSON files and back up existing files.'))
                     ->action(function (TranslationFileService $service) {
                         $count = $service->publish();
 
@@ -302,17 +312,17 @@ class TranslationResource extends Resource
                 // ── Reset Rate Limit ────────────────────────────
                 Action::make('reset_rate_limit')
                     ->authorize('translation-manager.translate')
-                    ->label('Reset API Cooldown')
+                    ->label(__('Reset API Cooldown'))
                     ->icon('heroicon-o-arrow-path')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->modalDescription('Clear the OpenAI rate-limit cooldown so translations can resume immediately.')
+                    ->modalDescription(__('Clear the OpenAI rate-limit cooldown so translations can resume immediately.'))
                     ->visible(fn () => app(TranslationAiService::class)->isRateLimited())
                     ->action(function () {
                         app(TranslationAiService::class)->resetRateLimit();
 
                         Notification::make()
-                            ->title('API cooldown cleared')
+                            ->title(__('API cooldown cleared'))
                             ->success()
                             ->send();
                     }),
@@ -322,84 +332,31 @@ class TranslationResource extends Resource
                 BulkActionGroup::make([
                     BulkAction::make('ai_auto_translate')
                         ->authorize(['translation-manager.edit', 'translation-manager.translate'])
-                        ->label('AI Auto-Translate')
+                        ->disabled(fn () => ! config('openai.api_key'))
+                        ->label(__('AI Auto-Translate'))
                         ->icon('heroicon-m-sparkles')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->action(function (Collection $records, TranslationAiService $aiService) use ($languages) {
-                            $defaultLang = $languages->where('is_default', true)->first();
-                            $nonDefaultLanguages = $languages->where('is_default', false);
-                            $requested = 0;
-                            $saved = 0;
-
-                            // Build a batch payload for all selected keys at once
-                            foreach ($nonDefaultLanguages as $lang) {
-                                $payload = [];
-
-                                foreach ($records as $record) {
-                                    $existing = $record->getTranslation($lang->code);
-                                    if ($existing !== '') {
-                                        continue;
-                                    }
-
-                                    $sourceText = $record->getTranslation($defaultLang->code ?? 'en');
-
-                                    // Humanize technical keys
-                                    if (empty($sourceText) || (! str_contains($sourceText, ' ') && (str_contains($sourceText, '.') || str_contains($sourceText, '_')))) {
-                                        $sourceText = $aiService->guessFromKey($record->key, "Key: {$record->key}") ?? $record->key;
-                                    }
-
-                                    $payload[$record->key] = $sourceText;
-                                }
-
-                                if (empty($payload)) {
-                                    continue;
-                                }
-
-                                $requested += count($payload);
-                                // Use batch API call instead of individual calls
-                                $translated = $aiService->translateBatch($payload, $lang->name, 'Bulk translate from workdesk');
-
-                                foreach ($records as $record) {
-                                    $value = $translated[$record->key] ?? null;
-                                    if (is_string($value) && $value !== '' && $record->saveMissingTranslation($lang->code, $value)) {
-                                        $saved++;
-                                    }
-                                }
-
-                                if ($aiService->isRateLimited()) {
-                                    Notification::make()
-                                        ->title('Rate limited — some languages may not be translated yet')
-                                        ->warning()
-                                        ->send();
-
-                                    return;
+                        ->action(function (Collection $records) use ($languages) {
+                            $targets = $languages->where('is_default', false);
+                            foreach ($targets as $lang) {
+                                foreach ($records->pluck('id')->chunk(500) as $ids) {
+                                    dispatch(new BatchTranslateMissingKeys(
+                                        localeCode: $lang->code,
+                                        languageName: $lang->name,
+                                        recordIds: $ids->values()->all(),
+                                    ));
                                 }
                             }
 
-                            Cache::forget('translation_stats');
-
-                            $notification = Notification::make()->title("Saved {$saved} of {$requested} requested translations");
-                            ($saved === $requested ? $notification->success() : $notification->warning())->send();
+                            Notification::make()
+                                ->title(__('Selected translations queued for :count languages', ['count' => $targets->count()]))
+                                ->success()
+                                ->send();
                         }),
                     DeleteBulkAction::make()->authorize('translation-manager.delete'),
                 ]),
             ]);
-    }
-
-    public static function getWidgets(): array
-    {
-        return [
-            // Add translation progress widget if needed
-            // \AbaAbdellah\TranslationManager\Filament\Widgets\TranslationProgressWidget::class,
-        ];
-    }
-
-    public static function getHeaderWidgets(): array
-    {
-        return [
-            // Add header widgets if needed
-        ];
     }
 
     public static function getPages(): array

@@ -15,52 +15,7 @@ class LanguageForm
      */
     public static function worldLanguages(): array
     {
-        return [
-            'en' => ['name' => 'English',    'flag' => 'us'],
-            'fr' => ['name' => 'Français',   'flag' => 'fr'],
-            'ar' => ['name' => 'العربية',    'flag' => 'sa'],
-            'es' => ['name' => 'Español',    'flag' => 'es'],
-            'de' => ['name' => 'Deutsch',    'flag' => 'de'],
-            'it' => ['name' => 'Italiano',   'flag' => 'it'],
-            'pt' => ['name' => 'Português',  'flag' => 'br'],
-            'nl' => ['name' => 'Nederlands', 'flag' => 'nl'],
-            'ru' => ['name' => 'Русский',    'flag' => 'ru'],
-            'zh' => ['name' => '中文',        'flag' => 'cn'],
-            'ja' => ['name' => '日本語',      'flag' => 'jp'],
-            'ko' => ['name' => '한국어',      'flag' => 'kr'],
-            'tr' => ['name' => 'Türkçe',     'flag' => 'tr'],
-            'pl' => ['name' => 'Polski',     'flag' => 'pl'],
-            'uk' => ['name' => 'Українська', 'flag' => 'ua'],
-            'sv' => ['name' => 'Svenska',    'flag' => 'se'],
-            'da' => ['name' => 'Dansk',      'flag' => 'dk'],
-            'fi' => ['name' => 'Suomi',      'flag' => 'fi'],
-            'no' => ['name' => 'Norsk',      'flag' => 'no'],
-            'cs' => ['name' => 'Čeština',    'flag' => 'cz'],
-            'ro' => ['name' => 'Română',     'flag' => 'ro'],
-            'hu' => ['name' => 'Magyar',     'flag' => 'hu'],
-            'el' => ['name' => 'Ελληνικά',   'flag' => 'gr'],
-            'he' => ['name' => 'עברית',      'flag' => 'il'],
-            'hi' => ['name' => 'हिन्दी',       'flag' => 'in'],
-            'bn' => ['name' => 'বাংলা',       'flag' => 'bd'],
-            'th' => ['name' => 'ไทย',        'flag' => 'th'],
-            'vi' => ['name' => 'Tiếng Việt', 'flag' => 'vn'],
-            'id' => ['name' => 'Bahasa Indonesia', 'flag' => 'id'],
-            'ms' => ['name' => 'Bahasa Melayu',    'flag' => 'my'],
-            'sw' => ['name' => 'Kiswahili',  'flag' => 'ke'],
-            'am' => ['name' => 'አማርኛ',      'flag' => 'et'],
-            'fa' => ['name' => 'فارسی',      'flag' => 'ir'],
-            'ur' => ['name' => 'اردو',       'flag' => 'pk'],
-            'tl' => ['name' => 'Filipino',   'flag' => 'ph'],
-            'bg' => ['name' => 'Български',  'flag' => 'bg'],
-            'hr' => ['name' => 'Hrvatski',   'flag' => 'hr'],
-            'sk' => ['name' => 'Slovenčina', 'flag' => 'sk'],
-            'sl' => ['name' => 'Slovenščina', 'flag' => 'si'],
-            'sr' => ['name' => 'Српски',     'flag' => 'rs'],
-            'ca' => ['name' => 'Català',     'flag' => 'es'],
-            'lt' => ['name' => 'Lietuvių',   'flag' => 'lt'],
-            'lv' => ['name' => 'Latviešu',   'flag' => 'lv'],
-            'et' => ['name' => 'Eesti',      'flag' => 'ee'],
-        ];
+        return collect(config('translation-manager.predefined_languages', []))->keyBy('code')->all();
     }
 
     public static function configure(Schema $schema): Schema

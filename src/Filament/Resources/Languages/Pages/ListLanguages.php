@@ -11,12 +11,12 @@ class ListLanguages extends ListRecords
 
     public function getHeading(): string
     {
-        return 'Languages';
+        return __('Languages');
     }
 
     public function getSubheading(): ?string
     {
-        return 'Activate the languages you want to manage and select an active default language.';
+        return __('Activate the languages you want to manage and select an active default language.');
     }
 
     protected function getHeaderActions(): array

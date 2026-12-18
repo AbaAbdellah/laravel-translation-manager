@@ -45,6 +45,24 @@ abstract class TestCase extends BaseTestCase
                 'queue.default' => 'sync',
                 'session.driver' => 'array',
             ]);
+
+            // Disposable CI service containers. Each test gets its own table namespace.
+            $driver = getenv('TRANSLATION_MANAGER_TEST_DB');
+            if (getenv('GITHUB_ACTIONS') === 'true' && in_array($driver, ['mysql', 'pgsql'], true)) {
+                $app['config']->set([
+                    'database.default' => $driver,
+                    "database.connections.$driver" => [
+                        'driver' => $driver,
+                        'host' => $driver,
+                        'database' => 'translations_test',
+                        'username' => 'translations',
+                        'password' => 'test_only',
+                        'prefix' => 'tm_'.bin2hex(random_bytes(4)).'_',
+                        'charset' => $driver === 'mysql' ? 'utf8mb4' : 'utf8',
+                        'collation' => $driver === 'mysql' ? 'utf8mb4_bin' : 'default',
+                    ],
+                ]);
+            }
         });
         $this->artisan = $this->app->make(Kernel::class);
         $this->artisan->bootstrap();

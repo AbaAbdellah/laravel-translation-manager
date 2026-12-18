@@ -5,8 +5,9 @@ namespace AbaAbdellah\TranslationManager\Observers;
 use AbaAbdellah\TranslationManager\Jobs\BatchTranslateMissingKeys;
 use AbaAbdellah\TranslationManager\Models\Language;
 use AbaAbdellah\TranslationManager\Models\Translation;
+use AbaAbdellah\TranslationManager\Services\TranslationScannerService;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
 class LanguageObserver
@@ -25,7 +26,9 @@ class LanguageObserver
         // If language was just activated, trigger translation
         if ($language->wasChanged('is_active') && $language->is_active) {
             $this->hydrateFromLangFiles($language);
-            if (config('translation-manager.queue.auto_translate_on_activation')) {
+            if (config('translation-manager.queue.auto_translate_on_activation')
+                && config('openai.api_key')
+                && (! auth()->check() || Gate::allows('translation-manager.translate'))) {
                 $this->dispatchAutoTranslation($language);
             }
         }
@@ -57,23 +60,7 @@ class LanguageObserver
      */
     private function hydrateFromLangFiles(Language $language): void
     {
-        $langValues = $this->loadLangFiles($language->code);
-
-        if (empty($langValues)) {
-            Log::info("LanguageObserver: No lang files found for [{$language->code}].");
-
-            return;
-        }
-
-        $filled = 0;
-        foreach ($langValues as $key => $value) {
-            $translation = Translation::where('key', $key)->first();
-            if ($translation?->saveMissingTranslation($language->code, $value)) {
-                $filled++;
-            }
-        }
-
-        Log::info("LanguageObserver: Filled {$filled} translations for [{$language->code}] from lang files.");
+        app(TranslationScannerService::class)->hydrate(language: $language);
     }
 
     /**
@@ -126,50 +113,6 @@ class LanguageObserver
     }
 
     /**
-     * Load translations from lang/{code}.json and lang/{code}/*.php files.
-     */
-    private function loadLangFiles(string $code): array
-    {
-        $values = [];
-
-        $jsonPath = lang_path("{$code}.json");
-        if (File::exists($jsonPath)) {
-            $decoded = json_decode(File::get($jsonPath), true);
-            if (is_array($decoded)) {
-                $values = $this->flattenArray($decoded);
-            }
-        }
-
-        $phpDir = lang_path($code);
-        if (File::isDirectory($phpDir)) {
-            foreach (File::glob("{$phpDir}/*.php") as $phpFile) {
-                $group = pathinfo($phpFile, PATHINFO_FILENAME);
-                $data = include $phpFile;
-                if (is_array($data)) {
-                    $values = array_merge($values, $this->flattenArray($data, $group));
-                }
-            }
-        }
-
-        return $values;
-    }
-
-    private function flattenArray(array $array, string $prefix = ''): array
-    {
-        $result = [];
-        foreach ($array as $key => $value) {
-            $fullKey = $prefix !== '' ? "{$prefix}.{$key}" : $key;
-            if (is_array($value)) {
-                $result = array_merge($result, $this->flattenArray($value, $fullKey));
-            } elseif (is_string($value) && $value !== '') {
-                $result[$fullKey] = $value;
-            }
-        }
-
-        return $result;
-    }
-
-    /**
      * Clear language-related caches.
      */
     private function clearCache(): void
@@ -178,6 +121,6 @@ class LanguageObserver
         Cache::forget('active_locales_list');
         Cache::forget('active_locales_codes');
         Cache::forget('default_locale');
-        Cache::forget('translation_stats');
+        Cache::forget(Translation::statsCacheKey());
     }
 }

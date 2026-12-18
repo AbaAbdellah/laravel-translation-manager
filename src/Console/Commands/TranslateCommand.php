@@ -39,33 +39,11 @@ class TranslateCommand extends Command
      */
     protected function showStatus(): int
     {
-        $languages = Language::where('is_active', true)->get();
-        $translations = Translation::all();
-        $totalKeys = $translations->count();
-
         $rows = [];
-        foreach ($languages as $lang) {
-            $translated = 0;
-            $empty = 0;
-
-            foreach ($translations as $t) {
-                $value = $t->getTranslation($lang->code);
-                if (! empty($value)) {
-                    $translated++;
-                } else {
-                    $empty++;
-                }
-            }
-
-            $pct = $totalKeys > 0 ? round($translated / $totalKeys * 100) : 0;
-
+        foreach (Translation::getCachedStats() as $stats) {
             $rows[] = [
-                $lang->name,
-                $lang->code,
-                $totalKeys,
-                $translated,
-                $empty,
-                "{$pct}%",
+                $stats['name'], $stats['code'], $stats['total'], $stats['translated'],
+                $stats['total'] - $stats['translated'], $stats['pct'].'%',
             ];
         }
 
@@ -96,93 +74,8 @@ class TranslateCommand extends Command
     {
         $this->info('Hydrating translations from lang files (JSON + PHP)...');
 
-        $languages = Language::where('is_active', true)->get();
-        $defaultLang = $languages->where('is_default', true)->first();
-
-        foreach ($languages as $lang) {
-            $flat = [];
-
-            // 1. Load JSON file
-            $jsonPath = lang_path("{$lang->code}.json");
-            if (file_exists($jsonPath)) {
-                $decoded = json_decode(file_get_contents($jsonPath), true);
-                if (is_array($decoded)) {
-                    $flat = $this->flattenArray($decoded);
-                    $this->info("  {$lang->code}.json: ".count($flat).' entries');
-                }
-            }
-
-            // 2. Load PHP files (e.g. lang/en/admin.php, lang/en/frontend.php)
-            $phpDir = lang_path($lang->code);
-            if (is_dir($phpDir)) {
-                $phpFiles = glob($phpDir.'/*.php');
-                foreach ($phpFiles as $phpFile) {
-                    $group = pathinfo($phpFile, PATHINFO_FILENAME);
-                    $data = include $phpFile;
-                    if (is_array($data)) {
-                        $phpFlat = $this->flattenArray($data, $group);
-                        $flat = array_merge($flat, $phpFlat);
-                        $this->info("  {$lang->code}/{$group}.php: ".count($phpFlat).' entries');
-                    }
-                }
-            }
-
-            if (empty($flat)) {
-                $this->warn("  {$lang->code}: no lang files found — skipping");
-
-                continue;
-            }
-
-            $this->info("  {$lang->code}: ".count($flat).' total entries');
-
-            $created = $updated = 0;
-            foreach ($flat as $key => $value) {
-                $existing = Translation::where('key', $key)->first();
-
-                if (! $existing) {
-                    $group = explode('.', $key)[0] ?? 'general';
-                    Translation::withoutEvents(fn () => Translation::create([
-                        'key' => $key,
-                        'key_group' => $group,
-                        'scope' => Translation::detectScope($key),
-                        'text' => [$lang->code => $value],
-                    ]));
-                    $created++;
-                } else {
-                    $currentValue = $existing->getTranslation($lang->code);
-                    $isEmpty = empty($currentValue) || $currentValue === $existing->key;
-
-                    if ($isEmpty || $this->option('force')) {
-                        Translation::withoutEvents(function () use ($existing, $lang, $value) {
-                            $existing->setTranslation($lang->code, $value)->save();
-                        });
-                        $updated++;
-                    }
-                }
-            }
-
-            // For default language: humanize remaining keys where value == key
-            if ($defaultLang && $lang->code === $defaultLang->code) {
-                $all = Translation::all();
-                $humanized = 0;
-                foreach ($all as $t) {
-                    $val = $t->getTranslation($lang->code);
-                    if ($val === $t->key) {
-                        $parts = explode('.', $t->key);
-                        $humanized_value = ucwords(str_replace(['_', '-'], ' ', end($parts)));
-                        if ($humanized_value !== $t->key) {
-                            Translation::withoutEvents(fn () => $t->setTranslation($lang->code, $humanized_value)->save());
-                            $humanized++;
-                        }
-                    }
-                }
-                $this->info("    Humanized: {$humanized} dot-notation keys");
-            }
-
-            $this->info("    Created: {$created}, Updated: {$updated}");
-        }
-
-        $this->clearCache();
+        app(TranslationScannerService::class)->hydrate((bool) $this->option('force'));
+        $this->info('Hydration complete.');
 
         return 0;
     }
@@ -215,6 +108,12 @@ class TranslateCommand extends Command
             $this->error("No active target language matches {$langFilter}.");
 
             return self::INVALID;
+        }
+
+        if (! config('openai.api_key')) {
+            $this->error('Configure OPENAI_API_KEY before translating.');
+
+            return self::FAILURE;
         }
 
         foreach ($languages as $lang) {
@@ -258,27 +157,10 @@ class TranslateCommand extends Command
         foreach (Language::where('is_active', true)->get() as $lang) {
             Cache::forget('translations_'.$lang->code);
         }
-        Cache::forget('translation_stats');
+        Cache::forget(Translation::statsCacheKey());
 
         $this->info('Translation caches cleared!');
 
         return 0;
-    }
-
-    // ─── Helpers ────────────────────────
-
-    protected function flattenArray(array $arr, string $prefix = ''): array
-    {
-        $result = [];
-        foreach ($arr as $key => $value) {
-            $fullKey = $prefix !== '' ? "{$prefix}.{$key}" : (string) $key;
-            if (is_array($value)) {
-                $result = array_merge($result, $this->flattenArray($value, $fullKey));
-            } elseif (is_string($value) && $value !== '') {
-                $result[$fullKey] = $value;
-            }
-        }
-
-        return $result;
     }
 }

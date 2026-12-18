@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.1 (unreleased)
+
+- Validate language files before rebuilding the catalog. Keep existing strings during hydration, prefer JSON on conflicts and reject empty rebuilds.
+- Merge concurrent edits by locale, preserve human changes and skip stale AI output. Validate all files before publication and attempt rollback on write failure.
+- Honor scanner paths, additional patterns, language definitions and request pacing. Improve Unicode, numeric keys and plural checks.
+- Use the configured OpenAI key on fresh installs. Enforce panel permissions on automatic activation and reject missing credentials and mismatched worker tenants.
+- Queue scanner and selected-row AI work. Limit overlapping work per tenant and locale. Count each outbound request against the monthly request budget.
+- Restore Filament status indicators and reduce queries during scans. Add regression tests for the audit findings.
+- Review the [upgrade notes](INSTALLATION.md#upgrading-to-211) before enabling workers.
+
 ## v2.1.0
 
 - Added support for Laravel 13 and Filament 5 (Livewire 4), retaining Laravel 12 and Filament 4 (Livewire 3).
@@ -106,9 +116,5 @@ This package follows [Semantic Versioning](https://semver.org/):
 - PATCH version for backwards-compatible bug fixes
 
 ### How to Release
-1. Update CHANGELOG.md with new version and changes
-2. Update version in composer.json if needed
-3. Commit changes: `git commit -am "Release v1.x.x"`
-4. Tag release: `git tag -a v1.x.x -m "Release v1.x.x"`
-5. Push: `git push origin main --tags`
-6. GitHub Actions will auto-publish to Packagist
+
+Follow [the release checklist](GITHUB_PUBLISH.md). Composer uses Git tags for the package version. GitHub Actions validates the checkout. Packagist registration and notification require separate configuration.
